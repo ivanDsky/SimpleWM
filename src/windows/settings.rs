@@ -33,11 +33,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::core::{PCWSTR, w};
 
 use super::util::{self, wide};
+use super::window::Window;
 use super::{animate, keys, quit, snap, store, ticker, wm};
 use crate::layout::{self, Rect, Slot};
 use crate::motion::{Glide, ease_out_cubic, lerp_rect};
 use crate::prefs::{self, PreviewStyle};
-use crate::shortcuts::{self, Command, Shortcut};
+use crate::shortcuts::{self, Action, Command, Shortcut};
 
 const TITLE: &str = "SimpleWM Settings";
 const CLASS: &str = "SimpleWM.Settings";
@@ -54,7 +55,7 @@ const REFRESH_MS: u32 = 1000;
 /// Client size, the tab control's margin, the page padding inside the tab's
 /// display area and the width of a page's content; all in 96-DPI units.
 const CLIENT_W: i32 = 480;
-const CLIENT_H: i32 = 490;
+const CLIENT_H: i32 = 540;
 const TAB_MARGIN: i32 = 8;
 const PAD_X: i32 = 14;
 const PAD_Y: i32 = 12;
@@ -217,10 +218,10 @@ pub fn show() {
     if CONFLICT.get() {
         select(SHORTCUTS);
     }
-    unsafe {
-        ShowWindow(hwnd, if IsIconic(hwnd) != 0 { SW_RESTORE } else { SW_SHOW });
-        SetForegroundWindow(hwnd);
-    }
+    // Opened by a shortcut, another app is in front and may refuse to hand
+    // over the foreground; `focus` works around that.
+    unsafe { ShowWindow(hwnd, SW_SHOW) };
+    Window(hwnd).focus();
 }
 
 /// Lets the dialog manager handle Tab, arrow keys and Esc for the open window.
@@ -931,7 +932,11 @@ fn build(hwnd: HWND) {
     for cmd in Command::ALL {
         let i = cmd.index() as u16;
         let y = 182 + 44 * i32::from(i);
-        let detail = if cmd.moves_window() { "To the next slot, then the next display." } else { "To the next window on that side." };
+        let detail = match cmd.action() {
+            Action::Move(_) => "To the next slot, then the next display.",
+            Action::Focus(_) => "To the next window on that side.",
+            Action::OpenSettings => "Opens this window from any app.",
+        };
         b.add(Kind::Label, 0, any, cmd.title(), [0, y + 4, 270, 16]);
         b.add(Kind::Caption, 0, any, detail, [0, y + 22, 270, 16]);
         b.add(Kind::Button, ID_RESET + i, Show::Customized(cmd), "↺", [CW - 150, y + 8, 28, 26]);
@@ -942,9 +947,9 @@ fn build(hwnd: HWND) {
         0,
         any,
         "Click a shortcut, then press the new keys. Use Win, Ctrl or Alt, or an F-key. Esc cancels.",
-        [0, 358, CW, 32],
+        [0, 402, CW, 32],
     );
-    b.add(Kind::Caption, 0, any, "New windows open in the middle slot.", [0, 394, CW, 16]);
+    b.add(Kind::Caption, 0, any, "New windows open in the middle slot.", [0, 438, CW, 16]);
 
     // Animation
     b.page = ANIMATION;

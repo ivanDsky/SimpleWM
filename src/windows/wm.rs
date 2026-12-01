@@ -1,16 +1,17 @@
-//! What the shortcuts do: move the foreground window a slot left/right, or
-//! focus the neighbouring window; plus re-tiling after a spacing change.
+//! What the shortcuts do: move the foreground window a slot left/right,
+//! focus the neighbouring window, or open Settings; plus re-tiling after a
+//! spacing change.
 
 use super::window::Window;
-use super::{animate, screens};
+use super::{animate, screens, settings};
 use crate::layout::{self, Dir, Rect};
-use crate::shortcuts::Command;
+use crate::shortcuts::{Action, Command};
 
 pub fn run(cmd: Command) {
-    if cmd.moves_window() {
-        move_focused(cmd.dir());
-    } else {
-        focus_neighbor(cmd.dir());
+    match cmd.action() {
+        Action::Move(dir) => move_focused(dir),
+        Action::Focus(dir) => focus_neighbor(dir),
+        Action::OpenSettings => settings::show(),
     }
 }
 

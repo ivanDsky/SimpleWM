@@ -1,7 +1,7 @@
 //! Windows virtual-key codes and modifier names for `crate::shortcuts`.
 
 use crate::layout::Dir;
-use crate::shortcuts::Command;
+use crate::shortcuts::Action;
 
 /// Modifier bits as SimpleWM stores them (not Win32 MOD_* values).
 pub const CTRL: u64 = 1;
@@ -25,11 +25,18 @@ pub const TEST_LETTER: u16 = 0x4B; // K
 #[cfg(test)]
 pub const TEST_F_KEY: u16 = 0x7B; // F12
 
+const S_KEY: u16 = 0x53;
+
 /// Win+←/Win+→ move the window, Win+Shift+←/→ move focus. These replace
 /// Windows' own snap and move-to-monitor keys while SimpleWM runs.
-pub fn default_shortcut(cmd: Command) -> (u16, u64) {
-    let code = if cmd.dir() == Dir::Left { LEFT_ARROW } else { RIGHT_ARROW };
-    (code, if cmd.moves_window() { WIN } else { WIN | SHIFT })
+/// Win+Alt+S opens Settings, for when the tray icon is hidden.
+pub fn default_shortcut(action: Action) -> (u16, u64, char) {
+    let arrow = |dir| if dir == Dir::Left { LEFT_ARROW } else { RIGHT_ARROW };
+    match action {
+        Action::Move(dir) => (arrow(dir), WIN, '\0'),
+        Action::Focus(dir) => (arrow(dir), WIN | SHIFT, '\0'),
+        Action::OpenSettings => (S_KEY, WIN | ALT, 'S'),
+    }
 }
 
 const F_NAMES: [&str; 24] = [

@@ -24,7 +24,7 @@ use super::{animate, ax, hotkeys, store, tap, timer};
 use crate::layout::{self, Rect, Slot};
 use crate::motion::Glide;
 use crate::prefs::{self, PreviewStyle};
-use crate::shortcuts::{self, Command, Shortcut};
+use crate::shortcuts::{self, Action, Command, Shortcut};
 
 const ACCESSIBILITY_URL: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 const KEYBOARD_URL: &str = "x-apple.systempreferences:com.apple.Keyboard-Settings.extension";
@@ -677,10 +677,10 @@ fn build(mtm: MainThreadMarker) -> Ui {
         let reset = button("↺", sel!(resetShortcut:), target, mtm);
         reset.setTag(i as isize);
         reset.setToolTip(Some(&NSString::from_str(&format!("Reset to {}", cmd.default_shortcut().label()))));
-        let detail = if cmd.moves_window() {
-            "To the next slot. At the screen edge it moves on to the next display."
-        } else {
-            "To the next window on that side, across displays."
+        let detail = match cmd.action() {
+            Action::Move(_) => "To the next slot. At the screen edge it moves on to the next display.",
+            Action::Focus(_) => "To the next window on that side, across displays.",
+            Action::OpenSettings => "Opens this window from any app.",
         };
         shortcut_rows.push(row(cmd.title(), Some(detail), &[&reset, &rec], mtm));
         recorders.push(rec);

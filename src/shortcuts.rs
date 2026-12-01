@@ -1,7 +1,7 @@
-//! The four configurable shortcuts. Stored in preferences as readable text:
-//! the shortcut as the platform writes it, then the key code, e.g.
-//! "⌃⇧→ 124" on macOS or "Win+Shift+→ 39" on Windows. Key codes, modifier
-//! names and defaults come from the platform's `keys` module.
+//! The configurable shortcuts. Stored in preferences as readable text: the
+//! shortcut as the platform writes it, then the key code, e.g. "⌃⇧→ 124" on
+//! macOS or "Win+Shift+→ 39" on Windows. Key codes, modifier names and
+//! defaults come from the platform's `keys` module.
 
 use std::cell::Cell;
 
@@ -26,10 +26,22 @@ pub enum Command {
     MoveRight,
     FocusLeft,
     FocusRight,
+    OpenSettings,
+}
+
+/// What a command does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    /// Move the focused window a slot that way.
+    Move(Dir),
+    /// Focus the neighbouring window on that side.
+    Focus(Dir),
+    OpenSettings,
 }
 
 impl Command {
-    pub const ALL: [Command; 4] = [Command::MoveLeft, Command::MoveRight, Command::FocusLeft, Command::FocusRight];
+    pub const ALL: [Command; 5] =
+        [Command::MoveLeft, Command::MoveRight, Command::FocusLeft, Command::FocusRight, Command::OpenSettings];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -37,18 +49,17 @@ impl Command {
             Command::MoveRight => "Move window right",
             Command::FocusLeft => "Focus window on the left",
             Command::FocusRight => "Focus window on the right",
+            Command::OpenSettings => "Open Settings",
         }
     }
 
-    /// True for the window moves, false for the focus moves.
-    pub fn moves_window(self) -> bool {
-        matches!(self, Command::MoveLeft | Command::MoveRight)
-    }
-
-    pub fn dir(self) -> Dir {
+    pub fn action(self) -> Action {
         match self {
-            Command::MoveLeft | Command::FocusLeft => Dir::Left,
-            Command::MoveRight | Command::FocusRight => Dir::Right,
+            Command::MoveLeft => Action::Move(Dir::Left),
+            Command::MoveRight => Action::Move(Dir::Right),
+            Command::FocusLeft => Action::Focus(Dir::Left),
+            Command::FocusRight => Action::Focus(Dir::Right),
+            Command::OpenSettings => Action::OpenSettings,
         }
     }
 
@@ -62,12 +73,13 @@ impl Command {
             Command::MoveRight => "shortcut.move-right",
             Command::FocusLeft => "shortcut.focus-left",
             Command::FocusRight => "shortcut.focus-right",
+            Command::OpenSettings => "shortcut.open-settings",
         }
     }
 
     pub fn default_shortcut(self) -> Shortcut {
-        let (code, mods) = keys::default_shortcut(self);
-        Shortcut { code, mods, ch: '\0' }
+        let (code, mods, ch) = keys::default_shortcut(self.action());
+        Shortcut { code, mods, ch }
     }
 }
 
@@ -140,7 +152,7 @@ impl Shortcut {
 }
 
 thread_local! {
-    static CURRENT: Cell<[Shortcut; 4]> = Cell::new(Command::ALL.map(load));
+    static CURRENT: Cell<[Shortcut; Command::ALL.len()]> = Cell::new(Command::ALL.map(load));
     /// Settings is recording a new shortcut: no command fires meanwhile.
     static RECORDING: Cell<bool> = const { Cell::new(false) };
 }
@@ -218,6 +230,7 @@ mod tests {
         let (cmd, opt) = (keys::MODS[3].0, keys::MODS[1].0);
         assert_eq!(Shortcut::new(40, cmd | opt, "k").unwrap().encode(), "⌥⌘K 40");
         assert_eq!(Command::FocusRight.default_shortcut().encode(), "⌃⇧→ 124");
+        assert_eq!(Command::OpenSettings.default_shortcut().encode(), "⌃⌥S 1");
     }
 
     #[cfg(windows)]
@@ -225,6 +238,7 @@ mod tests {
     fn windows_labels() {
         assert_eq!(Command::FocusRight.default_shortcut().encode(), "Win+Shift+→ 39");
         assert_eq!(Command::MoveLeft.default_shortcut().label(), "Win+←");
+        assert_eq!(Command::OpenSettings.default_shortcut().encode(), "Win+Alt+S 83");
         let plus = Shortcut::new(0xBB, keys::MODS[1].0, "=").unwrap(); // Ctrl + the =/+ key
         assert_eq!(plus.label(), "Ctrl+=");
         assert_eq!(Shortcut::decode(&plus.encode()), Some(plus));

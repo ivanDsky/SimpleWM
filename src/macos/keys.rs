@@ -2,7 +2,7 @@
 
 use super::ffi::{kCGEventFlagMaskAlternate, kCGEventFlagMaskCommand, kCGEventFlagMaskControl, kCGEventFlagMaskShift};
 use crate::layout::Dir;
-use crate::shortcuts::Command;
+use crate::shortcuts::Action;
 
 const CTRL: u64 = kCGEventFlagMaskControl;
 const OPT: u64 = kCGEventFlagMaskAlternate;
@@ -24,10 +24,16 @@ pub const TEST_LETTER: u16 = 40; // K
 #[cfg(test)]
 pub const TEST_F_KEY: u16 = 111; // F12
 
-/// ⌃←/⌃→ move the window, ⌃⇧←/⌃⇧→ move focus.
-pub fn default_shortcut(cmd: Command) -> (u16, u64) {
-    let code = if cmd.dir() == Dir::Left { LEFT_ARROW } else { RIGHT_ARROW };
-    (code, if cmd.moves_window() { CTRL } else { CTRL | SHIFT })
+const S_KEY: u16 = 1;
+
+/// ⌃←/⌃→ move the window, ⌃⇧←/⌃⇧→ move focus, ⌃⌥S opens Settings.
+pub fn default_shortcut(action: Action) -> (u16, u64, char) {
+    let arrow = |dir| if dir == Dir::Left { LEFT_ARROW } else { RIGHT_ARROW };
+    match action {
+        Action::Move(dir) => (arrow(dir), CTRL, '\0'),
+        Action::Focus(dir) => (arrow(dir), CTRL | SHIFT, '\0'),
+        Action::OpenSettings => (S_KEY, CTRL | OPT, 'S'),
+    }
 }
 
 /// Names for keys that type nothing printable (macOS virtual key codes).

@@ -12,10 +12,10 @@ use objc2_app_kit::{
 
 use super::ax::Window;
 use super::ffi::*;
-use super::{animate, overlay, screens, timer};
+use super::{animate, overlay, screens, settings, timer};
 use crate::layout::{self, Dir, Rect, Slot};
 use crate::prefs;
-use crate::shortcuts::{self, Command};
+use crate::shortcuts::{self, Action, Command};
 
 /// Cursor travel after which a non-moving window is no longer a drag candidate.
 const DRAG_GIVE_UP: f64 = 60.0;
@@ -78,9 +78,10 @@ extern "C" fn callback(_proxy: CGEventTapProxy, ty: u32, event: CGEventRef, _inf
         }
         kCGEventKeyDown => {
             if let Some(cmd) = hotkey(event) {
-                match cmd.moves_window() {
-                    true => move_focused(cmd.dir(), mtm),
-                    false => focus_neighbor(cmd.dir()),
+                match cmd.action() {
+                    Action::Move(dir) => move_focused(dir, mtm),
+                    Action::Focus(dir) => focus_neighbor(dir),
+                    Action::OpenSettings => settings::show(mtm),
                 }
                 return ptr::null_mut(); // swallow
             }

@@ -59,6 +59,7 @@ To uninstall: quit SimpleWM from its notification-area icon, turn off **Launch a
 | --- | --- | --- |
 | <kbd>⌃</kbd> <kbd>←</kbd> / <kbd>⌃</kbd> <kbd>→</kbd> | <kbd>Win</kbd> <kbd>←</kbd> / <kbd>Win</kbd> <kbd>→</kbd> | Move the focused window one slot left / right (crosses to the next display at the edge) |
 | <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>→</kbd> | <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>←</kbd> / <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>→</kbd> | Move focus to the neighbouring window |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>S</kbd> | <kbd>Win</kbd> <kbd>Alt</kbd> <kbd>S</kbd> | Open Settings |
 
 You can also drag any window: the drop preview shows the slot it will land in, and releasing the mouse snaps it there.
 
@@ -74,9 +75,9 @@ With Windows Snap on (Settings → System → Multitasking → **Snap windows**)
 
 ## Settings
 
-Open Settings from the menu-bar icon (macOS) or by clicking the notification-area icon (Windows; right-click for Quit).
+Open Settings with <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>S</kbd> (macOS) or <kbd>Win</kbd> <kbd>Alt</kbd> <kbd>S</kbd> (Windows), from the menu-bar icon (macOS), or by clicking the notification-area icon (Windows; right-click for Quit). On Windows, starting SimpleWM again while it runs also opens Settings.
 
-- **Shortcuts**: all four shortcuts are configurable. Click a shortcut and press the new keys (use ⌃, ⌥ or ⌘, or an F-key on macOS; Win, Ctrl or Alt, or an F-key on Windows; Esc cancels). The **↺** button restores the default.
+- **Shortcuts**: all five shortcuts are configurable. Click a shortcut and press the new keys (use ⌃, ⌥ or ⌘, or an F-key on macOS; Win, Ctrl or Alt, or an F-key on Windows; Esc cancels). The **↺** button restores the default.
 - **General**: window spacing (0–24 pt), launch at login, and status.
 - **Animation**: glide speed, drop-preview style, haptic feedback (macOS).
 
