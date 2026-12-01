@@ -92,9 +92,6 @@ pub fn run() {
 
     let mut msg: MSG = unsafe { std::mem::zeroed() };
     while unsafe { GetMessageW(&mut msg, ptr::null_mut(), 0, 0) } > 0 {
-        if settings::is_dialog_message(&msg) {
-            continue;
-        }
         unsafe {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);

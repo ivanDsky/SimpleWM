@@ -113,17 +113,25 @@ impl Shortcut {
 
     pub fn label(&self) -> String {
         let mut s = String::new();
-        for &(bit, name) in keys::MODS {
-            if self.mods & bit != 0 {
-                s.push_str(name);
-                s.push_str(keys::SEP);
-            }
+        for name in self.modifier_names() {
+            s.push_str(name);
+            s.push_str(keys::SEP);
         }
-        match keys::key_name(self.code) {
-            Some(name) => s.push_str(name),
-            None => s.push(self.ch),
-        }
+        s.push_str(self.key_label(&mut [0; 4]));
         s
+    }
+
+    /// Names of the held modifiers, in label order.
+    pub fn modifier_names(&self) -> impl Iterator<Item = &'static str> + '_ {
+        keys::MODS.iter().filter(|&&(bit, _)| self.mods & bit != 0).map(|&(_, name)| name)
+    }
+
+    /// The key's name, or the character it types (written into `buf`).
+    pub fn key_label<'a>(&self, buf: &'a mut [u8; 4]) -> &'a str {
+        match keys::key_name(self.code) {
+            Some(name) => name,
+            None => self.ch.encode_utf8(buf),
+        }
     }
 
     fn encode(&self) -> String {
