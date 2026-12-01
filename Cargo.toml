@@ -1,0 +1,20 @@
+[package]
+name = "simplewm"
+version = "0.1.0"
+edition = "2024"
+description = "A minimal, fast tiling window manager for macOS: three slots, keyboard and drag-to-snap."
+license = "MIT"
+repository = "https://github.com/ivanDsky/SimpleWM"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+block2 = "0.6"
+objc2-quartz-core = "0.3"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

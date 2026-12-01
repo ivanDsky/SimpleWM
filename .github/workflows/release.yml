@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Read version
+        id: version
+        run: |
+          version="$(awk -F'"' '/^version[[:space:]]*=/ { print $2; exit }' Cargo.toml)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Verify tag matches Cargo.toml version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "Tag $TAG does not match Cargo.toml version $VERSION" >&2
+            exit 1
+          fi
+
+      - name: Bundle (universal)
+        run: scripts/bundle-macos.sh --universal
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SimpleWM-${{ steps.version.outputs.version }}-macos
+          path: |
+            dist/*.zip
+            dist/*.dmg
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cat > notes.md <<'EOF'
+          ## Install
+
+          Download the DMG (or the zip), drag **SimpleWM.app** to Applications, then launch it.
+
+          SimpleWM is **ad-hoc signed and not notarized**, so macOS Gatekeeper will warn on first launch.
+          Right-click the app → **Open**, or run:
+
+          ```sh
+          xattr -dr com.apple.quarantine /Applications/SimpleWM.app
+          ```
+
+          Grant **Accessibility** access in System Settings → Privacy & Security → Accessibility.
+          Because the signature changes with every build, macOS asks for Accessibility again after each update.
+
+          ---
+
+          EOF
+          gh release create "$TAG" \
+            --title "SimpleWM $VERSION" \
+            --generate-notes \
+            --notes-file notes.md \
+            "dist/SimpleWM-$VERSION-macos.zip" \
+            "dist/SimpleWM-$VERSION.dmg"
+
+  # Windows job comes later, once the Windows backend exists.

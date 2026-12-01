@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="260" viewBox="0 0 640 260" role="img" aria-label="Three slots per display: left quarter, middle half, right quarter">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c303e"/>
+      <stop offset="1" stop-color="#12141c"/>
+    </linearGradient>
+    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#40a8ff"/>
+      <stop offset="1" stop-color="#0a6ef0"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="636" height="256" rx="18" fill="url(#bg)" stroke="#4a4f60" stroke-width="2"/>
+  <!-- usable width 596 = 4 units, gaps 12 -->
+  <rect x="22" y="22" width="136" height="216" rx="10" fill="none" stroke="#ebf0fa" stroke-opacity="0.9" stroke-width="4"/>
+  <rect x="170" y="22" width="300" height="216" rx="10" fill="url(#mid)"/>
+  <rect x="482" y="22" width="136" height="216" rx="10" fill="none" stroke="#ebf0fa" stroke-opacity="0.9" stroke-width="4"/>
+  <g font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="600" text-anchor="middle">
+    <text x="90" y="140" fill="#ebf0fa">1/4</text>
+    <text x="320" y="140" fill="#ffffff">1/2</text>
+    <text x="550" y="140" fill="#ebf0fa">1/4</text>
+  </g>
+</svg>
