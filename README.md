@@ -23,19 +23,19 @@ SimpleWM is a tiny native binary written in Rust — no Electron, no Swift. It l
 
 ## Install
 
-1. Download `SimpleWM-<version>.dmg` (or the `.zip`) from the [Releases](../../releases) page.
-2. Open the DMG and drag **SimpleWM** to **Applications**.
-3. SimpleWM is ad-hoc signed and not notarized, so Gatekeeper will complain on first launch. Either right-click the app → **Open**, or run:
+Paste this into Terminal:
 
-   ```sh
-   xattr -dr com.apple.quarantine /Applications/SimpleWM.app
-   ```
+```sh
+curl -fsSL https://raw.githubusercontent.com/ivanDsky/SimpleWM/main/scripts/install.sh | bash
+```
 
-4. Launch it and grant **Accessibility** access in System Settings → Privacy & Security → Accessibility.
+The [script](scripts/install.sh) downloads the latest build, installs **SimpleWM.app** into `/Applications` (or `~/Applications` if `/Applications` isn't writable) and opens it. Run the same command again to update. Set `SIMPLEWM_INSTALL_DIR` to install somewhere else.
 
-> After every update macOS asks for Accessibility access again, because the ad-hoc signature changes with each build.
+When asked, turn on SimpleWM in System Settings → Privacy & Security → **Accessibility**.
 
-Requires macOS 13 or later. Releases are universal (Apple Silicon and Intel).
+> SimpleWM is ad-hoc signed, not notarized. Installing with `curl` doesn't mark the app as downloaded from the internet, so Gatekeeper doesn't block it. Each update has a new signature, so macOS asks for Accessibility again after updating.
+
+Requires macOS 13 or later. The build is universal (Apple Silicon and Intel).
 
 ## Usage
 
@@ -64,13 +64,13 @@ You need a Rust toolchain (edition 2024) on macOS.
 
 ```sh
 cargo build --release          # binary at target/release/simplewm
-scripts/bundle-macos.sh        # dist/SimpleWM.app, .zip and .dmg for this machine's architecture
+scripts/bundle-macos.sh        # dist/SimpleWM.app and dist/SimpleWM-macos.zip for this machine's architecture
 scripts/bundle-macos.sh --universal   # arm64 + x86_64 (needs both rustup targets)
 ```
 
-The bundle script ad-hoc signs the app and produces `dist/SimpleWM-<version>-macos.zip` and `dist/SimpleWM-<version>.dmg`.
+The bundle script ad-hoc signs the app.
 
-To cut a release, bump `version` in `Cargo.toml`, then push a matching tag (`v<version>`); GitHub Actions builds and publishes it.
+To publish a new build for the install script, push a `v*` tag or run the **Publish install build** workflow. It replaces `SimpleWM-macos.zip` on the `latest` release; there are no versioned releases.
 
 ## Roadmap
 

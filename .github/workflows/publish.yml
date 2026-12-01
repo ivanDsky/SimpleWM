@@ -1,0 +1,52 @@
+name: Publish install build
+
+# Builds the universal app and replaces SimpleWM-macos.zip on the "latest"
+# release, the file scripts/install.sh downloads. There are no versioned
+# releases.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Bundle (universal)
+        run: scripts/bundle-macos.sh --universal
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Point "latest" at the commit this build came from.
+          git tag -f latest "$GITHUB_SHA"
+          git push -f origin refs/tags/latest
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest \
+              --title "SimpleWM install build" \
+              --notes "This release only hosts the build that the install script downloads. Install or update with:
+
+          \`\`\`sh
+          curl -fsSL https://raw.githubusercontent.com/ivanDsky/SimpleWM/main/scripts/install.sh | bash
+          \`\`\`"
+          fi
+          gh release upload latest dist/SimpleWM-macos.zip --clobber

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build SimpleWM and package it as dist/SimpleWM.app + zip + dmg.
+# Build SimpleWM and package it as dist/SimpleWM.app + dist/SimpleWM-macos.zip
+# (the zip scripts/install.sh downloads).
 # Usage: scripts/bundle-macos.sh [--universal]
 set -euo pipefail
 
@@ -26,8 +27,7 @@ VERSION="$(awk -F'"' '/^version[[:space:]]*=/ { print $2; exit }' Cargo.toml)"
 
 DIST="$ROOT/dist"
 APP="$DIST/SimpleWM.app"
-ZIP="$DIST/SimpleWM-$VERSION-macos.zip"
-DMG="$DIST/SimpleWM-$VERSION.dmg"
+ZIP="$DIST/SimpleWM-macos.zip"
 
 echo "==> Building SimpleWM $VERSION"
 if [ "$UNIVERSAL" = 1 ]; then
@@ -67,12 +67,5 @@ codesign --verify --strict "$APP"
 echo "==> Creating $ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 
-echo "==> Creating $DMG"
-STAGE="$(mktemp -d)"
-cp -R "$APP" "$STAGE/"
-ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "SimpleWM" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
-rm -rf "$STAGE"
-
 echo "==> Done"
-ls -lh "$ZIP" "$DMG"
+ls -lh "$ZIP"
