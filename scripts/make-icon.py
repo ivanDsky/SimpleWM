@@ -97,3 +97,12 @@ canvas = canvas.resize((N, N), Image.LANCZOS)
 os.makedirs(os.path.dirname(out), exist_ok=True)
 canvas.save(out)
 print("wrote", os.path.normpath(out))
+
+# Windows: the plate without the macOS margin, at the sizes Explorer and the
+# notification area ask for.
+ico = os.path.join(os.path.dirname(out), "..", "windows", "simplewm.ico")
+os.makedirs(os.path.dirname(ico), exist_ok=True)
+canvas.crop((pad - 8, pad - 8, N - pad + 8, N - pad + 8)).save(
+    ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (256, 256)]
+)
+print("wrote", os.path.normpath(ico))

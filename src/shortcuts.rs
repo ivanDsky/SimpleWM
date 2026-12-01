@@ -1,24 +1,24 @@
 //! The four configurable shortcuts. Stored in preferences as readable text:
-//! the shortcut as macOS shows it, then the key code, e.g. "⌃⇧→ 124".
+//! the shortcut as the platform writes it, then the key code, e.g.
+//! "⌃⇧→ 124" on macOS or "Win+Shift+→ 39" on Windows. Key codes, modifier
+//! names and defaults come from the platform's `keys` module.
 
 use std::cell::Cell;
 
-use super::ffi::{kCGEventFlagMaskAlternate, kCGEventFlagMaskCommand, kCGEventFlagMaskControl, kCGEventFlagMaskShift};
-use super::prefs;
 use crate::layout::Dir;
+use crate::platform::keys;
+use crate::prefs;
 
-const CTRL: u64 = kCGEventFlagMaskControl;
-const OPT: u64 = kCGEventFlagMaskAlternate;
-const SHIFT: u64 = kCGEventFlagMaskShift;
-const CMD: u64 = kCGEventFlagMaskCommand;
-/// The modifier bits a shortcut is made of. CGEventFlags and
-/// NSEventModifierFlags use the same values for them.
-pub const MODIFIERS: u64 = CTRL | OPT | SHIFT | CMD;
-/// In the order macOS writes them.
-const GLYPHS: [(u64, char); 4] = [(CTRL, '⌃'), (OPT, '⌥'), (SHIFT, '⇧'), (CMD, '⌘')];
-
-const LEFT_ARROW: u16 = 123;
-const RIGHT_ARROW: u16 = 124;
+/// Every modifier bit a shortcut can hold.
+pub const MODIFIERS: u64 = {
+    let mut all = 0;
+    let mut i = 0;
+    while i < keys::MODS.len() {
+        all |= keys::MODS[i].0;
+        i += 1;
+    }
+    all
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -66,8 +66,7 @@ impl Command {
     }
 
     pub fn default_shortcut(self) -> Shortcut {
-        let code = if self.dir() == Dir::Left { LEFT_ARROW } else { RIGHT_ARROW };
-        let mods = if self.moves_window() { CTRL } else { CTRL | SHIFT };
+        let (code, mods) = keys::default_shortcut(self);
         Shortcut { code, mods, ch: '\0' }
     }
 }
@@ -86,23 +85,29 @@ impl Shortcut {
     /// `mods` may carry any flags; only `MODIFIERS` are kept. `chars` is what
     /// the key types without modifiers, used for keys without a name.
     pub fn new(code: u16, mods: u64, chars: &str) -> Option<Shortcut> {
-        let ch = if key_name(code).is_some() {
+        let ch = if keys::key_name(code).is_some() {
             '\0'
         } else {
-            chars.chars().next().filter(|c| !c.is_control())?.to_uppercase().next()?
+            chars.chars().next().filter(|c| !c.is_control() && !c.is_whitespace())?.to_uppercase().next()?
         };
         Some(Shortcut { code, mods: mods & MODIFIERS, ch })
     }
 
-    /// Needs ⌃, ⌥ or ⌘ so it can't swallow ordinary typing; F-keys may
-    /// stand alone.
+    /// Needs one of `keys::CHORD` (never Shift alone) so it can't swallow
+    /// ordinary typing; F-keys may stand alone.
     pub fn is_valid(&self) -> bool {
-        self.mods & (CTRL | OPT | CMD) != 0 || is_function_key(self.code)
+        self.mods & keys::CHORD != 0 || keys::is_function_key(self.code)
     }
 
     pub fn label(&self) -> String {
-        let mut s: String = GLYPHS.iter().filter(|(bit, _)| self.mods & bit != 0).map(|&(_, g)| g).collect();
-        match key_name(self.code) {
+        let mut s = String::new();
+        for &(bit, name) in keys::MODS {
+            if self.mods & bit != 0 {
+                s.push_str(name);
+                s.push_str(keys::SEP);
+            }
+        }
+        match keys::key_name(self.code) {
             Some(name) => s.push_str(name),
             None => s.push(self.ch),
         }
@@ -118,63 +123,25 @@ impl Shortcut {
         let code: u16 = code.parse().ok()?;
         let mut mods = 0;
         let mut rest = label;
-        while let Some(&(bit, glyph)) = rest.chars().next().and_then(|c| GLYPHS.iter().find(|g| g.1 == c)) {
-            mods |= bit;
-            rest = &rest[glyph.len_utf8()..];
+        'modifiers: loop {
+            for &(bit, name) in keys::MODS {
+                if let Some(after) = rest.strip_prefix(name).and_then(|r| r.strip_prefix(keys::SEP))
+                    && !after.is_empty()
+                {
+                    mods |= bit;
+                    rest = after;
+                    continue 'modifiers;
+                }
+            }
+            break;
         }
         Shortcut::new(code, mods, rest).filter(Shortcut::is_valid)
     }
 }
 
-/// Names for keys that type nothing printable (macOS virtual key codes).
-fn key_name(code: u16) -> Option<&'static str> {
-    Some(match code {
-        123 => "←",
-        124 => "→",
-        125 => "↓",
-        126 => "↑",
-        36 => "↩",
-        76 => "⌤",
-        48 => "⇥",
-        49 => "Space",
-        51 => "⌫",
-        117 => "⌦",
-        53 => "⎋",
-        115 => "↖",
-        119 => "↘",
-        116 => "⇞",
-        121 => "⇟",
-        122 => "F1",
-        120 => "F2",
-        99 => "F3",
-        118 => "F4",
-        96 => "F5",
-        97 => "F6",
-        98 => "F7",
-        100 => "F8",
-        101 => "F9",
-        109 => "F10",
-        103 => "F11",
-        111 => "F12",
-        105 => "F13",
-        107 => "F14",
-        113 => "F15",
-        106 => "F16",
-        64 => "F17",
-        79 => "F18",
-        80 => "F19",
-        90 => "F20",
-        _ => return None,
-    })
-}
-
-fn is_function_key(code: u16) -> bool {
-    key_name(code).is_some_and(|n| n.starts_with('F'))
-}
-
 thread_local! {
     static CURRENT: Cell<[Shortcut; 4]> = Cell::new(Command::ALL.map(load));
-    /// Settings is recording a new shortcut: let every key through to it.
+    /// Settings is recording a new shortcut: no command fires meanwhile.
     static RECORDING: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -202,6 +169,7 @@ pub fn set(cmd: Command, s: Option<Shortcut>) {
 }
 
 /// True if `code`/`mods` is one of the shortcuts (any flags in `mods`).
+#[cfg(target_os = "macos")]
 pub fn uses(code: u16, mods: u64) -> bool {
     CURRENT.get().iter().any(|s| s.code == code && s.mods == mods & MODIFIERS)
 }
@@ -223,27 +191,54 @@ pub fn set_recording(on: bool) {
     RECORDING.set(on);
 }
 
+#[cfg(windows)]
+pub fn is_recording() -> bool {
+    RECORDING.get()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn stored_text_round_trips() {
-        let letter = Shortcut::new(40, CMD | OPT, "k").unwrap();
+        let chord = keys::CHORD & keys::MODS[0].0;
+        let letter = Shortcut::new(keys::TEST_LETTER, chord, "k").unwrap();
+        let f_key = Shortcut::new(keys::TEST_F_KEY, 0, "").unwrap();
         let shortcuts = Command::ALL.map(Command::default_shortcut);
-        for s in shortcuts.into_iter().chain([letter, Shortcut::new(111, 0, "").unwrap()]) {
+        for s in shortcuts.into_iter().chain([letter, f_key]) {
             assert_eq!(Shortcut::decode(&s.encode()), Some(s), "{}", s.encode());
         }
-        assert_eq!(letter.encode(), "⌥⌘K 40");
+        assert!(letter.label().ends_with('K'), "{}", letter.label());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_labels() {
+        let (cmd, opt) = (keys::MODS[3].0, keys::MODS[1].0);
+        assert_eq!(Shortcut::new(40, cmd | opt, "k").unwrap().encode(), "⌥⌘K 40");
         assert_eq!(Command::FocusRight.default_shortcut().encode(), "⌃⇧→ 124");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_labels() {
+        assert_eq!(Command::FocusRight.default_shortcut().encode(), "Win+Shift+→ 39");
+        assert_eq!(Command::MoveLeft.default_shortcut().label(), "Win+←");
+        let plus = Shortcut::new(0xBB, keys::MODS[1].0, "=").unwrap(); // Ctrl + the =/+ key
+        assert_eq!(plus.label(), "Ctrl+=");
+        assert_eq!(Shortcut::decode(&plus.encode()), Some(plus));
     }
 
     #[test]
     fn plain_typing_keys_and_garbage_are_rejected() {
-        assert_eq!(Shortcut::decode("⇧K 40"), None);
-        assert_eq!(Shortcut::decode("K 40"), None);
-        assert_eq!(Shortcut::decode("⌃→"), None);
+        let shift = keys::MODS.iter().find(|m| keys::CHORD & m.0 == 0).unwrap().0;
+        let typed = Shortcut::new(keys::TEST_LETTER, shift, "k").unwrap();
+        assert!(!typed.is_valid());
+        assert_eq!(Shortcut::decode(&typed.encode()), None);
+        assert_eq!(Shortcut::decode(&format!("K {}", keys::TEST_LETTER)), None);
+        assert_eq!(Shortcut::decode("→"), None);
         assert_eq!(Shortcut::decode(""), None);
-        assert!(!Shortcut::new(49, SHIFT, " ").unwrap().is_valid());
+        assert_eq!(Shortcut::new(keys::TEST_LETTER, 0, " "), None);
     }
 }

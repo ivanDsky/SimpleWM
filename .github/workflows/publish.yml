@@ -1,8 +1,8 @@
 name: Publish install build
 
-# Builds the universal app and replaces SimpleWM-macos.zip on the "latest"
-# release, the file scripts/install.sh downloads. There are no versioned
-# releases.
+# Builds both platforms and replaces SimpleWM-macos.zip and
+# SimpleWM-windows.zip on the "latest" release, the files scripts/install.sh
+# and scripts/install.ps1 download. There are no versioned releases.
 on:
   push:
     tags: ["v*"]
@@ -16,7 +16,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Point "latest" at this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git tag -f latest "$GITHUB_SHA"
+          git push -f origin refs/tags/latest
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest \
+              --title "SimpleWM install build" \
+              --notes "This release only hosts the builds that the install scripts download.
+
+          macOS (Terminal):
+
+          \`\`\`sh
+          curl -fsSL https://raw.githubusercontent.com/ivanDsky/SimpleWM/main/scripts/install.sh | bash
+          \`\`\`
+
+          Windows (PowerShell):
+
+          \`\`\`powershell
+          irm https://raw.githubusercontent.com/ivanDsky/SimpleWM/main/scripts/install.ps1 | iex
+          \`\`\`"
+          fi
+
   macos:
+    needs: prepare
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,20 +62,35 @@ jobs:
       - name: Bundle (universal)
         run: scripts/bundle-macos.sh --universal
 
-      - name: Publish
+      - name: Upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # Point "latest" at the commit this build came from.
-          git tag -f latest "$GITHUB_SHA"
-          git push -f origin refs/tags/latest
-          if ! gh release view latest >/dev/null 2>&1; then
-            gh release create latest \
-              --title "SimpleWM install build" \
-              --notes "This release only hosts the build that the install script downloads. Install or update with:
+        run: gh release upload latest dist/SimpleWM-macos.zip --clobber
 
-          \`\`\`sh
-          curl -fsSL https://raw.githubusercontent.com/ivanDsky/SimpleWM/main/scripts/install.sh | bash
-          \`\`\`"
-          fi
-          gh release upload latest dist/SimpleWM-macos.zip --clobber
+  windows:
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build (x64)
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist/windows -Force | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/simplewm.exe dist/windows/SimpleWM.exe
+          Compress-Archive -Path dist/windows/SimpleWM.exe -DestinationPath dist/SimpleWM-windows.zip -Force
+
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload latest dist/SimpleWM-windows.zip --clobber

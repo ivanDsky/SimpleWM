@@ -125,6 +125,7 @@ pub fn snapped_slot(area: Rect, frame: Rect, gap: f64) -> Option<Slot> {
 }
 
 /// How far `frame` sticks out of `bounds`, summed over all four edges.
+#[cfg(any(target_os = "macos", test))]
 fn overflow(frame: Rect, bounds: Rect) -> f64 {
     (bounds.x - frame.x).max(0.0)
         + (frame.right() - bounds.right()).max(0.0)
@@ -136,6 +137,7 @@ fn overflow(frame: Rect, bounds: Rect) -> f64 {
 /// picks the order whose intermediate frame sticks out of `bounds` less, since
 /// macOS clamps off-screen windows and that clamping shows as a jump.
 /// (Same idea as Rectangle's and Loop's frame ordering.)
+#[cfg(any(target_os = "macos", test))]
 pub fn size_first(current: Rect, target: Rect, bounds: Rect, changes_screen: bool) -> bool {
     if changes_screen {
         return true;

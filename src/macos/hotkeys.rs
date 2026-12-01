@@ -4,7 +4,7 @@
 use std::process::Command;
 
 use super::ffi::*;
-use super::shortcuts;
+use crate::shortcuts;
 
 const DOMAIN: &str = "com.apple.symbolichotkeys";
 const KEY: &str = "AppleSymbolicHotKeys";

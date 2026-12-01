@@ -12,9 +12,10 @@ use objc2_app_kit::{
 
 use super::ax::Window;
 use super::ffi::*;
-use super::shortcuts::{self, Command};
-use super::{animate, overlay, prefs, screens, timer};
+use super::{animate, overlay, screens, timer};
 use crate::layout::{self, Dir, Rect, Slot};
+use crate::prefs;
+use crate::shortcuts::{self, Command};
 
 /// Cursor travel after which a non-moving window is no longer a drag candidate.
 const DRAG_GIVE_UP: f64 = 60.0;

@@ -20,11 +20,11 @@ use objc2_app_kit::{
 use objc2_foundation::{NSArray, NSEdgeInsets, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, NSURL};
 use objc2_quartz_core::CAMediaTimingFunction;
 
-use super::prefs::{self, PreviewStyle};
-use super::shortcuts::{self, Command, Shortcut};
-use super::{animate, ax, hotkeys, tap, timer};
+use super::{animate, ax, hotkeys, store, tap, timer};
 use crate::layout::{self, Rect, Slot};
 use crate::motion::Glide;
+use crate::prefs::{self, PreviewStyle};
+use crate::shortcuts::{self, Command, Shortcut};
 
 const ACCESSIBILITY_URL: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
 const KEYBOARD_URL: &str = "x-apple.systempreferences:com.apple.Keyboard-Settings.extension";
@@ -106,7 +106,7 @@ define_class!(
         #[unsafe(method(loginChanged:))]
         fn login_changed(&self, _sender: Option<&AnyObject>) {
             let on = with_ui(|u| u.login.state() == NSControlStateValueOn).unwrap_or(false);
-            if let Err(e) = prefs::set_launch_at_login(on) {
+            if let Err(e) = store::set_launch_at_login(on) {
                 eprintln!("SimpleWM: could not change launch at login: {e}");
             }
             refresh();
@@ -357,7 +357,7 @@ fn refresh() {
     let trusted = ax::is_trusted(false);
     let conflict = hotkeys::conflict();
     let reduce = animate::reduce_motion();
-    let login = prefs::launch_at_login();
+    let login = store::launch_at_login();
     let glide = prefs::glide();
     let gap = prefs::gap();
     // Recording only while the window has the keyboard; elsewhere the keys

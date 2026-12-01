@@ -1,0 +1,4 @@
+// Embedded by build.rs. Icon 1 is the app icon (Explorer, tray, Settings);
+// resource 1 of type 24 (RT_MANIFEST) is the application manifest.
+1 ICON "simplewm.ico"
+1 24 "app.manifest"

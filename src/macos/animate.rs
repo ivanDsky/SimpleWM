@@ -23,9 +23,9 @@ use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
 use super::ax::{self, Window};
 use super::ffi::*;
-use super::{prefs, timer};
+use super::timer;
 use crate::layout::{self, Rect, Slot};
-use crate::motion;
+use crate::{motion, prefs};
 
 /// Cross-display moves: macOS may rescale the window once it lands on the new
 /// display, so the final frame is written again after this delay.

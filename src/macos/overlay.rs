@@ -22,9 +22,9 @@ use objc2_app_kit::{
 use objc2_foundation::{NSEdgeInsets, NSPoint, NSRect, NSSize};
 use objc2_quartz_core::CAMediaTimingFunction;
 
-use super::prefs::{self, PreviewStyle};
 use super::{animate, screens};
 use crate::layout::Rect;
+use crate::prefs::{self, PreviewStyle};
 
 /// Gap between the preview and the slot edges, in points.
 const INSET: f64 = 6.0;

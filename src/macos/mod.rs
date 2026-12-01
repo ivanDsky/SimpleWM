@@ -5,12 +5,12 @@ mod animate;
 mod ax;
 mod ffi;
 mod hotkeys;
+pub mod keys;
 mod observer;
 mod overlay;
-mod prefs;
 mod screens;
 mod settings;
-mod shortcuts;
+pub mod store;
 mod tap;
 mod timer;
 
