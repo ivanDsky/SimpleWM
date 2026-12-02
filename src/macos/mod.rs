@@ -4,6 +4,7 @@
 mod animate;
 mod ax;
 mod ffi;
+mod flash;
 mod hotkeys;
 pub mod keys;
 mod observer;

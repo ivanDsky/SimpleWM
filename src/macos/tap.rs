@@ -12,7 +12,7 @@ use objc2_app_kit::{
 
 use super::ax::Window;
 use super::ffi::*;
-use super::{animate, overlay, screens, settings, timer};
+use super::{animate, flash, overlay, screens, settings, timer};
 use crate::layout::{self, Dir, Rect, Slot};
 use crate::prefs;
 use crate::shortcuts::{self, Action, Command};
@@ -80,7 +80,7 @@ extern "C" fn callback(_proxy: CGEventTapProxy, ty: u32, event: CGEventRef, _inf
             if let Some(cmd) = hotkey(event) {
                 match cmd.action() {
                     Action::Move(dir) => move_focused(dir, mtm),
-                    Action::Focus(dir) => focus_neighbor(dir),
+                    Action::Focus(dir) => focus_neighbor(dir, mtm),
                     Action::OpenSettings => settings::show(mtm),
                 }
                 return ptr::null_mut(); // swallow
@@ -143,10 +143,11 @@ pub fn retile(old_gap: f64, mtm: MainThreadMarker) {
     }
 }
 
-/// Focuses the nearest window left/right of the focused one, across displays.
-/// Windows are ordered by center x, then by id, so presses walk through windows
-/// stacked in one slot before moving on to the next slot.
-fn focus_neighbor(dir: Dir) {
+/// Focuses the nearest window left/right of the focused one, across displays,
+/// and flashes a ring around it. Windows are ordered by center x, then by id,
+/// so presses walk through windows stacked in one slot before moving on to
+/// the next slot.
+fn focus_neighbor(dir: Dir, mtm: MainThreadMarker) {
     let key = |w: &WinInfo| (animate::target_of(w.id).unwrap_or(w.bounds).center().0, w.id);
     let cmp = |a: &(f64, CGWindowID), b: &(f64, CGWindowID)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
 
@@ -177,12 +178,14 @@ fn focus_neighbor(dir: Dir) {
         Dir::Left => cmp(&b.0, &a.0),
     });
     // Some window-server windows have no usable AX window (helpers, panels): skip them.
-    if let Some(win) = candidates
-        .iter()
-        .filter_map(|(_, w)| Window::by_id(w.pid, w.id))
-        .find(|w| w.is_standard() && !w.is_minimized())
+    let next = candidates.iter().find_map(|&(_, info)| {
+        Window::by_id(info.pid, info.id).filter(|w| w.is_standard() && !w.is_minimized()).map(|w| (w, info))
+    });
+    if let Some((win, info)) = next
+        && win.focus()
+        && prefs::highlight_focus()
     {
-        win.focus();
+        flash::show(animate::target_of(info.id).unwrap_or(info.bounds), mtm);
     }
 }
 

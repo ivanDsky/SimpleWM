@@ -176,7 +176,7 @@ fn apply(r: Rect, alpha: f64) {
 }
 
 /// The Windows accent colour as a COLORREF (0x00BBGGRR).
-fn accent() -> u32 {
+pub(super) fn accent() -> u32 {
     let (mut argb, mut opaque) = (0u32, 0);
     if unsafe { DwmGetColorizationColor(&mut argb, &mut opaque) } >= 0 {
         let (r, g, b) = ((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF);

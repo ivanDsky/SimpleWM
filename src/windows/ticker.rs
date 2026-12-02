@@ -1,6 +1,6 @@
 //! Frame clock for everything that animates (window glides, the drop
-//! preview, the Settings demo): one tick per desktop composition, alive only
-//! while something moves.
+//! preview, the focus flash, the Settings demo): one tick per desktop
+//! composition, alive only while something moves.
 //!
 //! A helper thread waits for each composition with DwmFlush and posts
 //! WM_APP_TICK to the main window; a SetTimer clock would drift against
@@ -17,7 +17,7 @@ use windows_sys::Win32::Graphics::Dwm::DwmFlush;
 use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
 
-use super::{WM_APP_TICK, animate, main_hwnd, overlay, settings};
+use super::{WM_APP_TICK, animate, flash, main_hwnd, overlay, settings};
 
 /// Frame length when DwmFlush fails (composition unavailable).
 const FALLBACK_FRAME: Duration = Duration::from_millis(16);
@@ -70,7 +70,7 @@ pub fn on_tick() {
     QUEUED.store(false, Ordering::Release);
     let t = now();
     // No short-circuit: every animation gets its frame.
-    let more = animate::tick(t) | overlay::tick(t) | settings::tick(t);
+    let more = animate::tick(t) | overlay::tick(t) | flash::tick(t) | settings::tick(t);
     if !more {
         RUNNING.store(false, Ordering::Release);
     }

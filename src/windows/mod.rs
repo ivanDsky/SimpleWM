@@ -8,6 +8,7 @@
 
 mod animate;
 mod events;
+mod flash;
 mod hook;
 pub mod keys;
 mod overlay;

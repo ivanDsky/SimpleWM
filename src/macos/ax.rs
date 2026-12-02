@@ -130,14 +130,14 @@ impl Window {
     }
 
     /// Raises the window, makes it main, and brings its app to the front, so it
-    /// becomes the key window. AX only: works from a background Accessory app,
-    /// where NSRunningApplication activation can be refused.
-    pub fn focus(&self) {
-        unsafe { AXUIElementPerformAction(self.0.as_ptr(), cfstr("AXRaise").as_ptr()) };
+    /// becomes the key window; true if the raise and the app activation were
+    /// accepted. AX only: works from a background Accessory app, where
+    /// NSRunningApplication activation can be refused.
+    pub fn focus(&self) -> bool {
+        let raised = unsafe { AXUIElementPerformAction(self.0.as_ptr(), cfstr("AXRaise").as_ptr()) } == kAXErrorSuccess;
         set_attr(&self.0, "AXMain", unsafe { kCFBooleanTrue });
-        if let Some(app) = self.pid().and_then(app_element) {
-            set_attr(&app, "AXFrontmost", unsafe { kCFBooleanTrue });
-        }
+        let front = self.pid().and_then(app_element).is_some_and(|app| set_attr(&app, "AXFrontmost", unsafe { kCFBooleanTrue }));
+        raised && front
     }
 
     pub fn frame(&self) -> Option<Rect> {

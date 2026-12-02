@@ -137,6 +137,13 @@ define_class!(
             }
         }
 
+        #[unsafe(method(highlightChanged:))]
+        fn highlight_changed(&self, _sender: Option<&AnyObject>) {
+            if let Some(on) = with_ui(|u| u.highlight.state() == NSControlStateValueOn) {
+                prefs::set_highlight_focus(on);
+            }
+        }
+
         #[unsafe(method(replayDemo:))]
         fn replay_demo(&self, _sender: Option<&AnyObject>) {
             play_demo();
@@ -259,6 +266,7 @@ struct Ui {
     glide_val: Retained<NSTextField>,
     preview: Retained<NSSegmentedControl>,
     haptics: Retained<NSSwitch>,
+    highlight: Retained<NSSwitch>,
     rm_warn: Retained<NSTextField>,
     rm_foot: Retained<NSStackView>,
     demo_win: Retained<NSView>,
@@ -709,6 +717,8 @@ fn build(mtm: MainThreadMarker) -> Ui {
     preview.setSelectedSegment(PREVIEWS.iter().position(|&s| s == style).unwrap_or(0) as isize);
     let haptics = switch(sel!(hapticsChanged:), target, mtm);
     haptics.setState(if prefs::haptics() { NSControlStateValueOn } else { NSControlStateValueOff });
+    let highlight = switch(sel!(highlightChanged:), target, mtm);
+    highlight.setState(if prefs::highlight_focus() { NSControlStateValueOn } else { NSControlStateValueOff });
     let rm_warn = caption(
         "Reduce Motion or Low Power Mode is on. Windows jump into place and the preview only fades, \
          whatever you pick above.",
@@ -738,6 +748,12 @@ fn build(mtm: MainThreadMarker) -> Ui {
                 "Haptic tick",
                 Some("A light trackpad tap when the drop target changes. Force Touch trackpads only."),
                 &[&haptics],
+                mtm,
+            ),
+            &row(
+                "Highlight focused window",
+                Some("Briefly outline the window that a Focus shortcut switches to."),
+                &[&highlight],
                 mtm,
             ),
             &rm_warn,
@@ -790,6 +806,7 @@ fn build(mtm: MainThreadMarker) -> Ui {
         glide_val,
         preview,
         haptics,
+        highlight,
         rm_warn,
         rm_foot,
         demo_win,

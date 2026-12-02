@@ -100,7 +100,7 @@ const DEMO_GAP: f64 = 6.0;
 const PREVIEW_LEAD: f64 = 0.65;
 const PREVIEW_IN: f64 = 0.15;
 const PREVIEW_OUT: f64 = 0.10;
-/// The launch-at-login switch's knob slide.
+/// A switch's knob slide.
 const TOGGLE_SECS: f64 = 0.167;
 
 /// Combo box labels, in `Glide::ALL` and `PreviewStyle::ALL` order.
@@ -110,6 +110,7 @@ const _: () = assert!(Glide::ALL.len() == GLIDE_LABELS.len() && PreviewStyle::AL
 
 const GLIDE_TEXT: &str = "How long a window takes to slide into a slot. Snappy is the default.";
 const PREVIEW_TEXT: &str = "What shows under the window while you drag it. Glass is the default.";
+const HIGHLIGHT_TEXT: &str = "Briefly outline the window that a Focus shortcut switches to.";
 const HINT: &str = "Click a shortcut, then press the new keys. Use Win, Ctrl or Alt, or an F-key. Esc cancels.";
 const NEEDS_MODIFIER: &str = "Use Win, Ctrl or Alt, or an F-key.";
 
@@ -169,6 +170,7 @@ enum Target {
     OpenSnap,
     Gap,
     Login,
+    Highlight,
     Quit,
     /// Index in `Command::ALL`.
     Record(usize),
@@ -220,6 +222,7 @@ struct Status {
     conflict: bool,
     reduce_motion: bool,
     login: bool,
+    highlight: bool,
     gap: f64,
     glide: Glide,
     style: PreviewStyle,
@@ -229,6 +232,7 @@ const START: Status = Status {
     conflict: false,
     reduce_motion: false,
     login: false,
+    highlight: true,
     gap: layout::DEFAULT_GAP,
     glide: Glide::Snappy,
     style: PreviewStyle::Glass,
@@ -580,8 +584,8 @@ thread_local! {
     static TURNED_OFF: Cell<bool> = const { Cell::new(false) };
     static DEMO: Cell<Demo> = const { Cell::new(IDLE) };
     static DEMO_RECT: Cell<RECT> = const { Cell::new(RECT { left: 0, top: 0, right: 0, bottom: 0 }) };
-    /// When the launch-at-login knob started sliding.
-    static TOGGLE: Cell<Option<f64>> = const { Cell::new(None) };
+    /// The switch whose knob is sliding, and when it started.
+    static TOGGLE: Cell<Option<(Target, f64)>> = const { Cell::new(None) };
 }
 
 /// Opens the window, or brings it forward if it is open, on the Shortcuts
@@ -654,7 +658,7 @@ pub fn tick(now: f64) -> bool {
         unsafe { InvalidateRect(hwnd, &r, 0) };
         more = d.playing;
     }
-    if let Some(start) = TOGGLE.get() {
+    if let Some((_, start)) = TOGGLE.get() {
         if now - start >= TOGGLE_SECS {
             TOGGLE.set(None);
         } else {
@@ -1086,6 +1090,7 @@ fn activate(t: Target) {
         }
         Target::OpenSnap => util::open_url(snap::SETTINGS_URL),
         Target::Login => toggle_login(),
+        Target::Highlight => toggle_highlight(),
         Target::Quit => quit(),
         Target::Record(i) => record(Command::ALL[i]),
         Target::Reset(i) => {
@@ -1183,7 +1188,16 @@ fn toggle_login() {
     // Shows what actually took effect.
     refresh();
     if STATUS.get().login != was && !STATUS.get().reduce_motion {
-        TOGGLE.set(Some(ticker::now()));
+        TOGGLE.set(Some((Target::Login, ticker::now())));
+        ticker::start();
+    }
+}
+
+fn toggle_highlight() {
+    prefs::set_highlight_focus(!STATUS.get().highlight);
+    refresh();
+    if !STATUS.get().reduce_motion {
+        TOGGLE.set(Some((Target::Highlight, ticker::now())));
         ticker::start();
     }
 }
@@ -1197,6 +1211,7 @@ fn refresh() {
         conflict: snap::conflict(),
         reduce_motion: animate::reduce_motion(),
         login: store::launch_at_login(),
+        highlight: prefs::highlight_focus(),
         gap: prefs::gap(),
         glide: prefs::glide(),
         style: prefs::preview_style(),
@@ -1677,7 +1692,7 @@ fn general(p: &mut Painter, x: f64, y: f64, w: f64) -> f64 {
     y = section(p, x, bottom, "Startup");
     let tw = toggle_w(p);
     let (r, bottom) = card(p, x, y, w, "Launch at login", "Start SimpleWM when you sign in.", tw, p.d(32.0));
-    toggle(p, r, st.login);
+    toggle(p, r, st.login, Target::Login);
     let bw = button_w(p, "Quit", false);
     let (r, bottom) = card(p, x, bottom + p.d(4.0), w, "Quit SimpleWM", "Windows stay where they are.", bw, p.d(32.0));
     button(p, r, "Quit", Target::Quit, false);
@@ -1778,6 +1793,9 @@ fn animation(p: &mut Painter, x: f64, y: f64, w: f64) -> f64 {
     let cw = combo_w(p, Choice::Preview);
     let (r, bottom) = card(p, x, bottom + p.d(4.0), w, "Drop preview", PREVIEW_TEXT, cw, p.d(32.0));
     combo(p, r, Choice::Preview);
+    let tw = toggle_w(p);
+    let (r, bottom) = card(p, x, bottom + p.d(4.0), w, "Highlight focused window", HIGHLIGHT_TEXT, tw, p.d(32.0));
+    toggle(p, r, STATUS.get().highlight, Target::Highlight);
     bottom
 }
 
@@ -1985,14 +2003,16 @@ fn toggle_w(p: &mut Painter) -> f64 {
     label + p.d(12.0 + 40.0)
 }
 
-/// Launch at login: "On"/"Off" and a switch whose knob slides.
-fn toggle(p: &mut Painter, r: Rect, on: bool) {
+/// "On"/"Off" and a switch whose knob slides.
+fn toggle(p: &mut Painter, r: Rect, on: bool, t: Target) {
     let pal = p.pal;
-    let t = Target::Login;
     let hot = HOT.get() == Some(t);
     p.text(p.fonts.body, if on { "On" } else { "Off" }, Rect::new(r.x, r.y, r.w - p.d(52.0), r.h), pal.text, LINE);
     let sw = Rect::new(r.right() - p.d(40.0), r.y + (r.h - p.d(20.0)) / 2.0, p.d(40.0), p.d(20.0));
-    let k = TOGGLE.get().map_or(1.0, |start| ease_out_cubic(((p.now - start) / TOGGLE_SECS).clamp(0.0, 1.0)));
+    let k = match TOGGLE.get() {
+        Some((sliding, start)) if sliding == t => ease_out_cubic(((p.now - start) / TOGGLE_SECS).clamp(0.0, 1.0)),
+        _ => 1.0,
+    };
     // 0: off, knob left; 1: on, knob right.
     let pos = if on { k } else { 1.0 - k };
     let radius = sw.h / 2.0;

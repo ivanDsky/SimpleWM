@@ -9,6 +9,7 @@ const GLIDE: &str = "glide";
 const PREVIEW: &str = "preview";
 #[cfg(target_os = "macos")]
 const HAPTICS: &str = "haptics";
+const HIGHLIGHT: &str = "highlight-focus";
 const GAP: &str = "gap";
 /// Widest window spacing Settings offers, in points.
 pub const MAX_GAP: f64 = 24.0;
@@ -86,4 +87,13 @@ pub fn haptics() -> bool {
 #[cfg(target_os = "macos")]
 pub fn set_haptics(on: bool) {
     store::set(HAPTICS, if on { "on" } else { "off" });
+}
+
+/// Ring flash around the window a Focus shortcut switches to.
+pub fn highlight_focus() -> bool {
+    store::get(HIGHLIGHT).as_deref() != Some("off")
+}
+
+pub fn set_highlight_focus(on: bool) {
+    store::set(HIGHLIGHT, if on { "on" } else { "off" });
 }

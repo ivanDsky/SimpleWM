@@ -3,8 +3,9 @@
 //! spacing change.
 
 use super::window::Window;
-use super::{animate, screens, settings};
+use super::{animate, flash, screens, settings};
 use crate::layout::{self, Dir, Rect};
+use crate::prefs;
 use crate::shortcuts::{Action, Command};
 
 pub fn run(cmd: Command) {
@@ -81,6 +82,12 @@ fn focus_neighbor(dir: Dir) {
         Dir::Left => next.max_by(cmp),
     };
     if let Some((_, id)) = next {
-        Window(id as _).focus();
+        let win = Window(id as _);
+        if win.focus()
+            && prefs::highlight_focus()
+            && let Some(frame) = frame_of(win)
+        {
+            flash::show(frame, !win.is_maximized());
+        }
     }
 }

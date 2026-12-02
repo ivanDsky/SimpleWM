@@ -11,7 +11,7 @@ SimpleWM is a tiny native binary written in Rust — no Electron, no Swift, no .
 ## Features
 
 - **Three slots per display** — left 1/4, middle 1/2, right 1/4, each full height.
-- **Keyboard first** — move the focused window one slot at a time, crossing to the next display at the edge, and move focus between neighbouring windows.
+- **Keyboard first** — move the focused window one slot at a time, crossing to the next display at the edge, and move focus between neighbouring windows. After a focus shortcut, an accent ring briefly outlines the newly focused window (can be turned off).
 - **Drag to snap** — while dragging a window, a drop preview shows the target slot; release to snap. Preview styles: Glass, Outline, Solid. Optional haptic feedback.
 - **New windows open instantly in the middle slot.**
 - **Stacking** — when the target slot is occupied, windows stack; the focus shortcuts walk through the stack.
@@ -79,7 +79,7 @@ Open Settings with <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>S</kbd> (macOS) or <kbd>Wi
 
 - **Shortcuts**: all five shortcuts are configurable. Click a shortcut and press the new keys (use ⌃, ⌥ or ⌘, or an F-key on macOS; Win, Ctrl or Alt, or an F-key on Windows; Esc cancels). The **↺** button restores the default.
 - **General**: window spacing (0–24 pt), launch at login, and status.
-- **Animation**: glide speed, drop-preview style, haptic feedback (macOS).
+- **Animation**: glide speed, drop-preview style, focus highlight, haptic feedback (macOS).
 
 ## Build from source
 

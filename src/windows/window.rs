@@ -183,17 +183,17 @@ impl Window {
         unsafe { ShowWindowAsync(self.0, SW_RESTORE) };
     }
 
-    /// Brings the window to the front with keyboard focus. Windows only lets
-    /// the foreground app hand focus away, so when that is refused, SimpleWM
-    /// briefly joins the foreground thread's input queue (the usual Win32
-    /// workaround).
-    pub fn focus(self) {
+    /// Brings the window to the front with keyboard focus; true if it is now
+    /// the foreground window. Windows only lets the foreground app hand focus
+    /// away, so when that is refused, SimpleWM briefly joins the foreground
+    /// thread's input queue (the usual Win32 workaround).
+    pub fn focus(self) -> bool {
         unsafe {
             if self.is_minimized() {
                 ShowWindowAsync(self.0, SW_RESTORE);
             }
             if SetForegroundWindow(self.0) != 0 && GetForegroundWindow() == self.0 {
-                return;
+                return true;
             }
             let fg = GetForegroundWindow();
             let fg_thread = GetWindowThreadProcessId(fg, ptr::null_mut());
@@ -204,6 +204,7 @@ impl Window {
             if attached {
                 AttachThreadInput(me, fg_thread, 0);
             }
+            GetForegroundWindow() == self.0
         }
     }
 }
