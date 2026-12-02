@@ -1,7 +1,7 @@
 //! macOS key codes and modifier glyphs for `crate::shortcuts`.
 
 use super::ffi::{kCGEventFlagMaskAlternate, kCGEventFlagMaskCommand, kCGEventFlagMaskControl, kCGEventFlagMaskShift};
-use crate::layout::Dir;
+use crate::layout::{Dir, FocusDir};
 use crate::shortcuts::Action;
 
 const CTRL: u64 = kCGEventFlagMaskControl;
@@ -19,6 +19,8 @@ pub const CHORD: u64 = CTRL | OPT | CMD;
 
 const LEFT_ARROW: u16 = 123;
 const RIGHT_ARROW: u16 = 124;
+const DOWN_ARROW: u16 = 125;
+const UP_ARROW: u16 = 126;
 #[cfg(test)]
 pub const TEST_LETTER: u16 = 40; // K
 #[cfg(test)]
@@ -26,13 +28,22 @@ pub const TEST_F_KEY: u16 = 111; // F12
 
 const S_KEY: u16 = 1;
 
-/// ⌃←/⌃→ move the window, ⌃⇧←/⌃⇧→ move focus, ⌃⌥S opens Settings.
+/// ⌃←/⌃→ move the window, ⌃⇧arrows move focus, ⌃⌥S opens Settings.
 pub fn default_shortcut(action: Action) -> (u16, u64, char) {
-    let arrow = |dir| if dir == Dir::Left { LEFT_ARROW } else { RIGHT_ARROW };
     match action {
-        Action::Move(dir) => (arrow(dir), CTRL, '\0'),
-        Action::Focus(dir) => (arrow(dir), CTRL | SHIFT, '\0'),
+        Action::Move(Dir::Left) => (LEFT_ARROW, CTRL, '\0'),
+        Action::Move(Dir::Right) => (RIGHT_ARROW, CTRL, '\0'),
+        Action::Focus(dir) => (focus_arrow(dir), CTRL | SHIFT, '\0'),
         Action::OpenSettings => (S_KEY, CTRL | OPT, 'S'),
+    }
+}
+
+fn focus_arrow(dir: FocusDir) -> u16 {
+    match dir {
+        FocusDir::Left => LEFT_ARROW,
+        FocusDir::Right => RIGHT_ARROW,
+        FocusDir::Up => UP_ARROW,
+        FocusDir::Down => DOWN_ARROW,
     }
 }
 

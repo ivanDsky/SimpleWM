@@ -1,10 +1,10 @@
 //! What the shortcuts do: move the foreground window a slot left/right,
-//! focus the neighbouring window, or open Settings; plus re-tiling after a
+//! move focus across slots or through a stack, or open Settings; plus re-tiling after a
 //! spacing change.
 
 use super::window::Window;
 use super::{animate, flash, screens, settings};
-use crate::layout::{self, Dir, Rect};
+use crate::layout::{self, Dir, FocusDir, Rect};
 use crate::prefs;
 use crate::shortcuts::{Action, Command};
 
@@ -59,29 +59,13 @@ pub fn retile(old_gap: f64) {
     }
 }
 
-/// Focuses the nearest window left/right of the foreground one, across
-/// monitors. Windows are ordered by centre x, then by id, so presses walk
-/// through windows stacked in one slot before moving on to the next slot.
-fn focus_neighbor(dir: Dir) {
-    let key = |w: Window| frame_of(w).map(|f| (f.center().0, w.id()));
-    let cmp = |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
-
-    let wins: Vec<(f64, usize)> = arrangeable().into_iter().filter_map(key).collect();
-    let focused = Window::foreground().and_then(|w| wins.iter().copied().find(|k| k.1 == w.id()));
-    // Nothing arrangeable focused (e.g. the desktop): start from the far edge.
-    let origin = focused.unwrap_or(match dir {
-        Dir::Right => (f64::NEG_INFINITY, 0),
-        Dir::Left => (f64::INFINITY, usize::MAX),
-    });
-    let next = wins.into_iter().filter(|k| match dir {
-        Dir::Right => cmp(k, &origin).is_gt(),
-        Dir::Left => cmp(k, &origin).is_lt(),
-    });
-    let next = match dir {
-        Dir::Right => next.min_by(cmp),
-        Dir::Left => next.max_by(cmp),
-    };
-    if let Some((_, id)) = next {
+/// Focuses the window `dir` leads to (see `layout::focus_target`) and flashes
+/// a ring around it.
+fn focus_neighbor(dir: FocusDir) {
+    let wins: Vec<(f64, usize)> =
+        arrangeable().into_iter().filter_map(|w| frame_of(w).map(|f| (f.center().0, w.id()))).collect();
+    let focused = Window::foreground().map(|w| w.id());
+    if let Some(id) = layout::focus_target(&wins, focused, dir) {
         let win = Window(id as _);
         if win.focus()
             && prefs::highlight_focus()

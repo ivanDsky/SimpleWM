@@ -51,6 +51,16 @@ pub enum Dir {
     Right,
 }
 
+/// Which way a Focus shortcut goes: across columns (left/right) or through
+/// the stack in the focused window's column (up/down).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FocusDir {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
 /// Edge tolerance (points) when deciding whether a window already sits in a slot.
 const TOLERANCE: f64 = 4.0;
 /// Default space between neighbouring windows and between windows and the
@@ -198,6 +208,54 @@ pub fn step(screens: &[Screen], frame: Rect, dir: Dir, gap: f64) -> (usize, Slot
     }
 }
 
+/// The window a Focus shortcut moves to. `wins` holds each window's centre x
+/// and id, front to back. Windows whose centres line up form a column: a slot
+/// and the windows stacked in it.
+///
+/// - Left/Right go to the neighbouring column, across displays, and pick its
+///   frontmost window, so a stack keeps the window last used on top. In the
+///   outermost column they step through its stack instead, like Down.
+/// - Up/Down step through the focused window's column in id order, wrapping.
+/// - Nothing focused: Left/Right start from the far edge; Up/Down do nothing.
+pub fn focus_target<Id: Copy + Ord>(wins: &[(f64, Id)], focused: Option<Id>, dir: FocusDir) -> Option<Id> {
+    // Column of each window: sorted by x, a new column starts once a centre
+    // is more than TOLERANCE right of the column's first one.
+    let mut by_x: Vec<usize> = (0..wins.len()).collect();
+    by_x.sort_by(|&a, &b| wins[a].0.total_cmp(&wins[b].0));
+    let mut column = vec![0; wins.len()];
+    let (mut count, mut first_x) = (0, f64::NEG_INFINITY);
+    for &i in &by_x {
+        if count == 0 || wins[i].0 - first_x > TOLERANCE {
+            count += 1;
+            first_x = wins[i].0;
+        }
+        column[i] = count - 1;
+    }
+    let front = |c: usize| (0..wins.len()).find(|&i| column[i] == c).map(|i| wins[i].1);
+
+    let Some(f) = focused.and_then(|id| wins.iter().position(|w| w.1 == id)) else {
+        return match dir {
+            FocusDir::Right if count > 0 => front(0),
+            FocusDir::Left if count > 0 => front(count - 1),
+            _ => None,
+        };
+    };
+    let here = column[f];
+    let cycle = |forward: bool| {
+        let mut stack: Vec<Id> = (0..wins.len()).filter(|&i| column[i] == here).map(|i| wins[i].1).collect();
+        stack.sort();
+        let n = stack.len();
+        let pos = stack.iter().position(|&id| id == wins[f].1)?;
+        (n > 1).then(|| stack[if forward { (pos + 1) % n } else { (pos + n - 1) % n }])
+    };
+    match dir {
+        FocusDir::Left if here > 0 => front(here - 1),
+        FocusDir::Right if here + 1 < count => front(here + 1),
+        FocusDir::Up => cycle(false),
+        FocusDir::Left | FocusDir::Right | FocusDir::Down => cycle(true),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,5 +390,40 @@ mod tests {
         let right = slot_rect(AREA, Slot::Right, G);
         let mid = slot_rect(AREA, Slot::Middle, G);
         assert!(!size_first(right, mid, AREA, false));
+    }
+
+    // Focus: left column x=180 (ids 1, 2), middle x=720 (ids 3, 4, 5; 5 in
+    // front), right x=1260 (id 6). Listed front to back.
+    const WINS: [(f64, u32); 6] = [(720.0, 5), (1260.0, 6), (180.0, 2), (720.0, 3), (721.5, 4), (180.0, 1)];
+
+    #[test]
+    fn left_right_land_on_the_front_window_of_a_stack() {
+        assert_eq!(focus_target(&WINS, Some(6), FocusDir::Left), Some(5));
+        assert_eq!(focus_target(&WINS, Some(2), FocusDir::Right), Some(5));
+        assert_eq!(focus_target(&WINS, Some(3), FocusDir::Left), Some(2));
+        assert_eq!(focus_target(&WINS, Some(4), FocusDir::Right), Some(6));
+    }
+
+    #[test]
+    fn up_down_cycle_within_the_column() {
+        assert_eq!(focus_target(&WINS, Some(3), FocusDir::Down), Some(4));
+        assert_eq!(focus_target(&WINS, Some(5), FocusDir::Down), Some(3));
+        assert_eq!(focus_target(&WINS, Some(3), FocusDir::Up), Some(5));
+        assert_eq!(focus_target(&WINS, Some(6), FocusDir::Down), None);
+    }
+
+    #[test]
+    fn outer_columns_step_through_their_own_stack() {
+        assert_eq!(focus_target(&WINS, Some(1), FocusDir::Left), Some(2));
+        assert_eq!(focus_target(&WINS, Some(2), FocusDir::Left), Some(1));
+        assert_eq!(focus_target(&WINS, Some(6), FocusDir::Right), None);
+    }
+
+    #[test]
+    fn nothing_focused_starts_from_the_far_edge() {
+        assert_eq!(focus_target(&WINS, None, FocusDir::Right), Some(2));
+        assert_eq!(focus_target(&WINS, Some(99), FocusDir::Left), Some(6));
+        assert_eq!(focus_target(&WINS, None, FocusDir::Up), None);
+        assert_eq!(focus_target::<u32>(&[], None, FocusDir::Right), None);
     }
 }

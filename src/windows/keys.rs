@@ -1,6 +1,6 @@
 //! Windows virtual-key codes and modifier names for `crate::shortcuts`.
 
-use crate::layout::Dir;
+use crate::layout::{Dir, FocusDir};
 use crate::shortcuts::Action;
 
 /// Modifier bits as SimpleWM stores them (not Win32 MOD_* values).
@@ -17,7 +17,9 @@ pub const CHORD: u64 = WIN | CTRL | ALT;
 
 pub const ESCAPE: u16 = 0x1B;
 const LEFT_ARROW: u16 = 0x25;
+const UP_ARROW: u16 = 0x26;
 const RIGHT_ARROW: u16 = 0x27;
+const DOWN_ARROW: u16 = 0x28;
 const F1: u16 = 0x70;
 const F24: u16 = 0x87;
 #[cfg(test)]
@@ -27,15 +29,24 @@ pub const TEST_F_KEY: u16 = 0x7B; // F12
 
 const S_KEY: u16 = 0x53;
 
-/// Win+←/Win+→ move the window, Win+Shift+←/→ move focus. These replace
-/// Windows' own snap and move-to-monitor keys while SimpleWM runs.
+/// Win+←/Win+→ move the window, Win+Shift+arrows move focus. These replace
+/// Windows' own snap, stretch and move-to-monitor keys while SimpleWM runs.
 /// Win+Alt+S opens Settings, for when the tray icon is hidden.
 pub fn default_shortcut(action: Action) -> (u16, u64, char) {
-    let arrow = |dir| if dir == Dir::Left { LEFT_ARROW } else { RIGHT_ARROW };
     match action {
-        Action::Move(dir) => (arrow(dir), WIN, '\0'),
-        Action::Focus(dir) => (arrow(dir), WIN | SHIFT, '\0'),
+        Action::Move(Dir::Left) => (LEFT_ARROW, WIN, '\0'),
+        Action::Move(Dir::Right) => (RIGHT_ARROW, WIN, '\0'),
+        Action::Focus(dir) => (focus_arrow(dir), WIN | SHIFT, '\0'),
         Action::OpenSettings => (S_KEY, WIN | ALT, 'S'),
+    }
+}
+
+fn focus_arrow(dir: FocusDir) -> u16 {
+    match dir {
+        FocusDir::Left => LEFT_ARROW,
+        FocusDir::Right => RIGHT_ARROW,
+        FocusDir::Up => UP_ARROW,
+        FocusDir::Down => DOWN_ARROW,
     }
 }
 

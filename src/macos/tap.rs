@@ -13,7 +13,7 @@ use objc2_app_kit::{
 use super::ax::Window;
 use super::ffi::*;
 use super::{animate, flash, overlay, screens, settings, timer};
-use crate::layout::{self, Dir, Rect, Slot};
+use crate::layout::{self, Dir, FocusDir, Rect, Slot};
 use crate::prefs;
 use crate::shortcuts::{self, Action, Command};
 
@@ -143,15 +143,11 @@ pub fn retile(old_gap: f64, mtm: MainThreadMarker) {
     }
 }
 
-/// Focuses the nearest window left/right of the focused one, across displays,
-/// and flashes a ring around it. Windows are ordered by center x, then by id,
-/// so presses walk through windows stacked in one slot before moving on to
-/// the next slot.
-fn focus_neighbor(dir: Dir, mtm: MainThreadMarker) {
-    let key = |w: &WinInfo| (animate::target_of(w.id).unwrap_or(w.bounds).center().0, w.id);
-    let cmp = |a: &(f64, CGWindowID), b: &(f64, CGWindowID)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
-
-    let wins: Vec<WinInfo> = on_screen_windows()
+/// Focuses the window `dir` leads to (see `layout::focus_target`), across
+/// displays, and flashes a ring around it.
+fn focus_neighbor(dir: FocusDir, mtm: MainThreadMarker) {
+    let frame = |w: &WinInfo| animate::target_of(w.id).unwrap_or(w.bounds);
+    let mut wins: Vec<WinInfo> = on_screen_windows()
         .into_iter()
         .filter(|w| w.bounds.w >= MIN_FOCUSABLE && w.bounds.h >= MIN_FOCUSABLE)
         .collect();
@@ -159,33 +155,19 @@ fn focus_neighbor(dir: Dir, mtm: MainThreadMarker) {
         .frontmostApplication()
         .and_then(|app| Window::focused_of(app.processIdentifier()))
         .and_then(|w| w.id());
-    // Nothing focused (e.g. the desktop): start from the far edge.
-    let origin = match (wins.iter().find(|w| Some(w.id) == focused), dir) {
-        (Some(w), _) => key(w),
-        (None, Dir::Right) => (f64::NEG_INFINITY, 0),
-        (None, Dir::Left) => (f64::INFINITY, CGWindowID::MAX),
-    };
-    let mut candidates: Vec<((f64, CGWindowID), &WinInfo)> = wins
-        .iter()
-        .map(|w| (key(w), w))
-        .filter(|(k, _)| match dir {
-            Dir::Right => cmp(k, &origin).is_gt(),
-            Dir::Left => cmp(k, &origin).is_lt(),
-        })
-        .collect();
-    candidates.sort_by(|a, b| match dir {
-        Dir::Right => cmp(&a.0, &b.0),
-        Dir::Left => cmp(&b.0, &a.0),
-    });
-    // Some window-server windows have no usable AX window (helpers, panels): skip them.
-    let next = candidates.iter().find_map(|&(_, info)| {
-        Window::by_id(info.pid, info.id).filter(|w| w.is_standard() && !w.is_minimized()).map(|w| (w, info))
-    });
-    if let Some((win, info)) = next
-        && win.focus()
-        && prefs::highlight_focus()
-    {
-        flash::show(animate::target_of(info.id).unwrap_or(info.bounds), mtm);
+    loop {
+        let keys: Vec<(f64, CGWindowID)> = wins.iter().map(|w| (frame(w).center().0, w.id)).collect();
+        let Some(id) = layout::focus_target(&keys, focused, dir) else { return };
+        let Some(i) = wins.iter().position(|w| w.id == id) else { return };
+        let info = &wins[i];
+        if let Some(win) = Window::by_id(info.pid, info.id).filter(|w| w.is_standard() && !w.is_minimized()) {
+            if win.focus() && prefs::highlight_focus() {
+                flash::show(frame(info), mtm);
+            }
+            return;
+        }
+        // Some window-server windows have no usable AX window (helpers, panels): skip them.
+        wins.remove(i);
     }
 }
 

@@ -54,7 +54,7 @@ use windows_sys::core::{BOOL, PCWSTR};
 use super::util::{self, to_rect, wide};
 use super::window::Window;
 use super::{animate, keys, quit, snap, store, ticker, wm};
-use crate::layout::{self, Rect, Slot};
+use crate::layout::{self, FocusDir, Rect, Slot};
 use crate::motion::{Glide, ease_out_cubic, lerp_rect};
 use crate::prefs::{self, PreviewStyle};
 use crate::shortcuts::{self, Action, Command, Shortcut};
@@ -1739,7 +1739,8 @@ fn shortcuts_page(p: &mut Painter, x: f64, y: f64, w: f64) -> f64 {
         }
         let detail = match cmd.action() {
             Action::Move(_) => "To the next slot, then the next display.",
-            Action::Focus(_) => "To the next window on that side.",
+            Action::Focus(FocusDir::Left | FocusDir::Right) => "To the next slot on that side.",
+            Action::Focus(_) => "Through the windows stacked in this slot.",
             Action::OpenSettings => "Opens this window from any app.",
         };
         let shortcut = shortcuts::get(cmd);

@@ -5,7 +5,7 @@
 
 use std::cell::Cell;
 
-use crate::layout::Dir;
+use crate::layout::{Dir, FocusDir};
 use crate::platform::keys;
 use crate::prefs;
 
@@ -26,6 +26,8 @@ pub enum Command {
     MoveRight,
     FocusLeft,
     FocusRight,
+    FocusUp,
+    FocusDown,
     OpenSettings,
 }
 
@@ -34,14 +36,22 @@ pub enum Command {
 pub enum Action {
     /// Move the focused window a slot that way.
     Move(Dir),
-    /// Focus the neighbouring window on that side.
-    Focus(Dir),
+    /// Focus the neighbouring column's front window, or the next window in
+    /// the focused window's stack.
+    Focus(FocusDir),
     OpenSettings,
 }
 
 impl Command {
-    pub const ALL: [Command; 5] =
-        [Command::MoveLeft, Command::MoveRight, Command::FocusLeft, Command::FocusRight, Command::OpenSettings];
+    pub const ALL: [Command; 7] = [
+        Command::MoveLeft,
+        Command::MoveRight,
+        Command::FocusLeft,
+        Command::FocusRight,
+        Command::FocusUp,
+        Command::FocusDown,
+        Command::OpenSettings,
+    ];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -49,6 +59,8 @@ impl Command {
             Command::MoveRight => "Move window right",
             Command::FocusLeft => "Focus window on the left",
             Command::FocusRight => "Focus window on the right",
+            Command::FocusUp => "Focus previous window in the slot",
+            Command::FocusDown => "Focus next window in the slot",
             Command::OpenSettings => "Open Settings",
         }
     }
@@ -57,8 +69,10 @@ impl Command {
         match self {
             Command::MoveLeft => Action::Move(Dir::Left),
             Command::MoveRight => Action::Move(Dir::Right),
-            Command::FocusLeft => Action::Focus(Dir::Left),
-            Command::FocusRight => Action::Focus(Dir::Right),
+            Command::FocusLeft => Action::Focus(FocusDir::Left),
+            Command::FocusRight => Action::Focus(FocusDir::Right),
+            Command::FocusUp => Action::Focus(FocusDir::Up),
+            Command::FocusDown => Action::Focus(FocusDir::Down),
             Command::OpenSettings => Action::OpenSettings,
         }
     }
@@ -73,6 +87,8 @@ impl Command {
             Command::MoveRight => "shortcut.move-right",
             Command::FocusLeft => "shortcut.focus-left",
             Command::FocusRight => "shortcut.focus-right",
+            Command::FocusUp => "shortcut.focus-up",
+            Command::FocusDown => "shortcut.focus-down",
             Command::OpenSettings => "shortcut.open-settings",
         }
     }
@@ -238,6 +254,7 @@ mod tests {
         let (cmd, opt) = (keys::MODS[3].0, keys::MODS[1].0);
         assert_eq!(Shortcut::new(40, cmd | opt, "k").unwrap().encode(), "⌥⌘K 40");
         assert_eq!(Command::FocusRight.default_shortcut().encode(), "⌃⇧→ 124");
+        assert_eq!(Command::FocusDown.default_shortcut().encode(), "⌃⇧↓ 125");
         assert_eq!(Command::OpenSettings.default_shortcut().encode(), "⌃⌥S 1");
     }
 
@@ -245,6 +262,7 @@ mod tests {
     #[test]
     fn windows_labels() {
         assert_eq!(Command::FocusRight.default_shortcut().encode(), "Win+Shift+→ 39");
+        assert_eq!(Command::FocusUp.default_shortcut().encode(), "Win+Shift+↑ 38");
         assert_eq!(Command::MoveLeft.default_shortcut().label(), "Win+←");
         assert_eq!(Command::OpenSettings.default_shortcut().encode(), "Win+Alt+S 83");
         let plus = Shortcut::new(0xBB, keys::MODS[1].0, "=").unwrap(); // Ctrl + the =/+ key

@@ -11,10 +11,10 @@ SimpleWM is a tiny native binary written in Rust — no Electron, no Swift, no .
 ## Features
 
 - **Three slots per display** — left 1/4, middle 1/2, right 1/4, each full height.
-- **Keyboard first** — move the focused window one slot at a time, crossing to the next display at the edge, and move focus between neighbouring windows. After a focus shortcut, an accent ring briefly outlines the newly focused window (can be turned off).
+- **Keyboard first** — move the focused window one slot at a time, crossing to the next display at the edge; move focus to the neighbouring slot, or through the windows stacked in the current one. After a focus shortcut, an accent ring briefly outlines the newly focused window (can be turned off).
 - **Drag to snap** — while dragging a window, a drop preview shows the target slot; release to snap. Preview styles: Glass, Outline, Solid. Optional haptic feedback.
 - **New windows open instantly in the middle slot.**
-- **Stacking** — when the target slot is occupied, windows stack; the focus shortcuts walk through the stack.
+- **Stacking** — when the target slot is occupied, windows stack. Focus left/right lands on the stack's front window and leaves its order alone; focus up/down walks through the stack.
 - **Fixed-size windows** (e.g. a Settings window) are centered in the slot instead of being stretched.
 - **Glide animation** — display-synced, with speeds Off, Brisk, Snappy (default), Smooth and Ultra slow. Respects Reduce Motion (macOS) and "Animation effects" (Windows).
 - **Window spacing** between windows and around screen edges, adjustable in Settings → General (default 2 pt; on Windows it scales with the display's DPI).
@@ -58,16 +58,17 @@ To uninstall: quit SimpleWM from its notification-area icon, turn off **Launch a
 | macOS | Windows | Action |
 | --- | --- | --- |
 | <kbd>⌃</kbd> <kbd>←</kbd> / <kbd>⌃</kbd> <kbd>→</kbd> | <kbd>Win</kbd> <kbd>←</kbd> / <kbd>Win</kbd> <kbd>→</kbd> | Move the focused window one slot left / right (crosses to the next display at the edge) |
-| <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>→</kbd> | <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>←</kbd> / <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>→</kbd> | Move focus to the neighbouring window |
+| <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>←</kbd> / <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>→</kbd> | <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>←</kbd> / <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>→</kbd> | Focus the front window in the neighbouring slot (across displays). In the leftmost / rightmost slot, step through its stack instead |
+| <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>↑</kbd> / <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>↓</kbd> | <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>↑</kbd> / <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>↓</kbd> | Focus the previous / next window stacked in the current slot (wraps around) |
 | <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>S</kbd> | <kbd>Win</kbd> <kbd>Alt</kbd> <kbd>S</kbd> | Open Settings |
 
 You can also drag any window: the drop preview shows the slot it will land in, and releasing the mouse snaps it there.
 
-On Windows, SimpleWM's shortcuts take over the system's own <kbd>Win</kbd> <kbd>←</kbd> / <kbd>→</kbd> (Snap) and <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>←</kbd> / <kbd>→</kbd> (move to the other monitor) while it runs.
+On Windows, SimpleWM's shortcuts take over the system's own <kbd>Win</kbd> <kbd>←</kbd> / <kbd>→</kbd> (Snap), <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>←</kbd> / <kbd>→</kbd> (move to the other monitor) and <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> (stretch to full height) while it runs.
 
 ### Mission Control conflict (macOS)
 
-macOS's Mission Control uses <kbd>⌃</kbd><kbd>←</kbd> / <kbd>⌃</kbd><kbd>→</kbd> ("Move left/right a space") by default. SimpleWM detects the conflict and offers a one-click switch to turn those system shortcuts off.
+macOS's Mission Control uses <kbd>⌃</kbd><kbd>←</kbd> / <kbd>⌃</kbd><kbd>→</kbd> ("Move left/right a space") by default, and the <kbd>⌃</kbd><kbd>⇧</kbd> arrow keys for slow-motion variants of those, Mission Control and Application windows. SimpleWM detects the conflict and offers a one-click switch to turn off the ones its shortcuts use; plain <kbd>⌃</kbd><kbd>↑</kbd> / <kbd>⌃</kbd><kbd>↓</kbd> keep working.
 
 ### Snap conflict (Windows)
 
@@ -77,7 +78,7 @@ With Windows Snap on (Settings → System → Multitasking → **Snap windows**)
 
 Open Settings with <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>S</kbd> (macOS) or <kbd>Win</kbd> <kbd>Alt</kbd> <kbd>S</kbd> (Windows), from the menu-bar icon (macOS), or by clicking the notification-area icon (Windows; right-click for Quit). On Windows, starting SimpleWM again while it runs also opens Settings.
 
-- **Shortcuts**: all five shortcuts are configurable. Click a shortcut and press the new keys (use ⌃, ⌥ or ⌘, or an F-key on macOS; Win, Ctrl or Alt, or an F-key on Windows; Esc cancels). The **↺** button restores the default.
+- **Shortcuts**: all seven shortcuts are configurable. Click a shortcut and press the new keys (use ⌃, ⌥ or ⌘, or an F-key on macOS; Win, Ctrl or Alt, or an F-key on Windows; Esc cancels). The **↺** button restores the default.
 - **General**: window spacing (0–24 pt), launch at login, and status.
 - **Animation**: glide speed, drop-preview style, focus highlight, haptic feedback (macOS).
 

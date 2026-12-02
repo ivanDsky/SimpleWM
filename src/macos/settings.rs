@@ -21,7 +21,7 @@ use objc2_foundation::{NSArray, NSEdgeInsets, NSObject, NSObjectProtocol, NSPoin
 use objc2_quartz_core::CAMediaTimingFunction;
 
 use super::{animate, ax, hotkeys, store, tap, timer};
-use crate::layout::{self, Rect, Slot};
+use crate::layout::{self, FocusDir, Rect, Slot};
 use crate::motion::Glide;
 use crate::prefs::{self, PreviewStyle};
 use crate::shortcuts::{self, Action, Command, Shortcut};
@@ -389,7 +389,7 @@ fn refresh() {
 
         status(&u.conf_pill, !conflict, "No conflict", "Conflict");
         u.conf_text.setStringValue(&NSString::from_str(if conflict {
-            "Switches Spaces on keys SimpleWM uses. macOS takes them before SimpleWM."
+            "Has shortcuts on keys SimpleWM uses. macOS takes them before SimpleWM."
         } else {
             "Uses none of SimpleWM's shortcuts. All of them reach SimpleWM."
         }));
@@ -650,7 +650,7 @@ fn build(mtm: MainThreadMarker) -> Ui {
     let conf_steps = vstack(
         &[
             &label("1. Click Open Keyboard Settings, then Keyboard Shortcuts… › Mission Control.", mtm),
-            &label("2. Untick Move left a space and Move right a space.", mtm),
+            &label("2. Untick the ones on SimpleWM's keys, such as Move left a space and Move right a space.", mtm),
             &label("3. Come back. This page updates by itself.", mtm),
             &hstack(
                 &[
@@ -671,7 +671,7 @@ fn build(mtm: MainThreadMarker) -> Ui {
     );
     let conf_done = row(
         "",
-        Some("“Move left a space” and “Move right a space” are off or changed."),
+        Some("Its shortcuts on SimpleWM's keys are off or changed."),
         &[&button("Open Keyboard Settings", sel!(openKeyboard:), target, mtm)],
         mtm,
     );
@@ -687,7 +687,10 @@ fn build(mtm: MainThreadMarker) -> Ui {
         reset.setToolTip(Some(&NSString::from_str(&format!("Reset to {}", cmd.default_shortcut().label()))));
         let detail = match cmd.action() {
             Action::Move(_) => "To the next slot. At the screen edge it moves on to the next display.",
-            Action::Focus(_) => "To the next window on that side, across displays.",
+            Action::Focus(FocusDir::Left | FocusDir::Right) => {
+                "To the front window in the next slot on that side, across displays."
+            }
+            Action::Focus(_) => "Through the windows stacked in the current slot.",
             Action::OpenSettings => "Opens this window from any app.",
         };
         shortcut_rows.push(row(cmd.title(), Some(detail), &[&reset, &rec], mtm));
