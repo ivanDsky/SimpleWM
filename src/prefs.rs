@@ -10,6 +10,8 @@ const PREVIEW: &str = "preview";
 #[cfg(target_os = "macos")]
 const HAPTICS: &str = "haptics";
 const HIGHLIGHT: &str = "highlight-focus";
+#[cfg(windows)]
+const HIDE_TITLES: &str = "hide-title-bars";
 const GAP: &str = "gap";
 /// Widest window spacing Settings offers, in points.
 pub const MAX_GAP: f64 = 24.0;
@@ -96,4 +98,22 @@ pub fn highlight_focus() -> bool {
 
 pub fn set_highlight_focus(on: bool) {
     store::set(HIGHLIGHT, if on { "on" } else { "off" });
+}
+
+#[cfg(windows)]
+thread_local! {
+    /// Read on every window frame lookup, so kept in memory.
+    static HIDE_TITLES_ON: std::cell::Cell<bool> = std::cell::Cell::new(store::get(HIDE_TITLES).as_deref() == Some("on"));
+}
+
+/// Snapped windows put their title bar just above the slot (Windows only).
+#[cfg(windows)]
+pub fn hide_title_bars() -> bool {
+    HIDE_TITLES_ON.get()
+}
+
+#[cfg(windows)]
+pub fn set_hide_title_bars(on: bool) {
+    HIDE_TITLES_ON.set(on);
+    store::set(HIDE_TITLES, if on { "on" } else { "off" });
 }

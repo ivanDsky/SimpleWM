@@ -18,6 +18,7 @@ SimpleWM is a tiny native binary written in Rust — no Electron, no Swift, no .
 - **Fixed-size windows** (e.g. a Settings window) are centered in the slot instead of being stretched.
 - **Glide animation** — display-synced, with speeds Off, Brisk, Snappy (default), Smooth and Ultra slow. Respects Reduce Motion (macOS) and "Animation effects" (Windows).
 - **Window spacing** between windows and around screen edges, adjustable in Settings → General (default 2 pt; on Windows it scales with the display's DPI).
+- **Hide title bars** (Windows, off by default) — snapped windows keep their title bar just above the screen, so the content fills the slot. A fixed-size window too tall for the screen, such as a game in windowed mode, covers the whole display instead of being cut off at the bottom. Apps that draw their own title bar (browsers, Terminal) are unchanged. A window whose title bar is hidden closes with Alt+F4 or its Alt+Space menu. With a monitor above, the title bar shows on that monitor.
 - **Multi-display aware.**
 - **Launch at login.**
 
@@ -79,7 +80,7 @@ With Windows Snap on (Settings → System → Multitasking → **Snap windows**)
 Open Settings with <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>S</kbd> (macOS) or <kbd>Win</kbd> <kbd>Alt</kbd> <kbd>S</kbd> (Windows), from the menu-bar icon (macOS), or by clicking the notification-area icon (Windows; right-click for Quit). On Windows, starting SimpleWM again while it runs also opens Settings.
 
 - **Shortcuts**: all seven shortcuts are configurable. Click a shortcut and press the new keys (use ⌃, ⌥ or ⌘, or an F-key on macOS; Win, Ctrl or Alt, or an F-key on Windows; Esc cancels). The **↺** button restores the default.
-- **General**: window spacing (0–24 pt), launch at login, and status.
+- **General**: window spacing (0–24 pt), hide title bars (Windows), launch at login, and status.
 - **Animation**: glide speed, drop-preview style, focus highlight, haptic feedback (macOS).
 
 ## Build from source

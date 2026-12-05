@@ -40,22 +40,39 @@ fn arrangeable() -> Vec<Window> {
     Window::all().into_iter().filter(|w| w.is_standard() && !w.is_minimized()).collect()
 }
 
+/// Every window sitting in a slot laid out with `gap` (points), with that
+/// slot's monitor work area.
+fn snapped(gap: f64) -> Vec<(Window, Rect, layout::Slot)> {
+    let all = screens::all();
+    if all.is_empty() {
+        return Vec::new();
+    }
+    arrangeable()
+        .into_iter()
+        .filter(|w| !w.is_maximized())
+        .filter_map(|win| {
+            let frame = frame_of(win)?;
+            let area = all[layout::screen_at(&all, frame.center())].visible;
+            layout::snapped_slot(area, frame, screens::px(gap, area)).map(|slot| (win, area, slot))
+        })
+        .collect()
+}
+
 /// Moves every window sitting in a slot laid out with `old_gap` (points)
 /// into the same slot with the current spacing. Others stay put.
 pub fn retile(old_gap: f64) {
-    let all = screens::all();
-    if all.is_empty() {
-        return;
+    for (win, area, slot) in snapped(old_gap) {
+        animate::snap(win, area, slot, true);
     }
-    for win in arrangeable() {
-        if win.is_maximized() {
-            continue;
-        }
-        let Some(frame) = frame_of(win) else { continue };
-        let area = all[layout::screen_at(&all, frame.center())].visible;
-        if let Some(slot) = layout::snapped_slot(area, frame, screens::px(old_gap, area)) {
-            animate::snap(win, area, slot, true);
-        }
+}
+
+/// Turns "Hide title bars" on or off and re-places the snapped windows, so
+/// their title bars move above the slot or back into it.
+pub fn set_hide_title_bars(on: bool) {
+    let wins = snapped(prefs::gap());
+    prefs::set_hide_title_bars(on);
+    for (win, area, slot) in wins {
+        animate::snap(win, area, slot, true);
     }
 }
 

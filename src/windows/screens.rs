@@ -26,6 +26,11 @@ pub fn all() -> Vec<Screen> {
     out
 }
 
+/// The whole monitor whose work area is `area`.
+pub fn frame_of(area: Rect) -> Option<Rect> {
+    all().into_iter().find(|s| s.visible == area).map(|s| s.frame)
+}
+
 /// Display scale of the monitor showing most of `r` (1.0 at 96 DPI).
 pub fn scale(r: Rect) -> f64 {
     let rc = to_rect(r);

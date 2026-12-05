@@ -1,20 +1,28 @@
 //! Other apps' top-level windows, by HWND. Frames are the visible frame
 //! (DWM extended frame bounds) in virtual-screen pixels, without the
-//! invisible resize borders Windows 10/11 add around most windows.
+//! invisible resize borders Windows 10/11 add around most windows. With
+//! "Hide title bars" on, the title bar counts as outside the frame too, so
+//! a frame placed in a slot puts it just above the slot.
 
 use std::ptr;
 
-use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
+use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
 use windows_sys::Win32::System::Threading::{AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::core::BOOL;
 
 use super::util::{from_wide, rect};
 use crate::layout::Rect;
+use crate::prefs;
 
 /// Smaller windows are invisible helpers, never placed or focused.
 pub const MIN_SIZE: f64 = 50.0;
+
+/// Every move is asynchronous: the owning app applies it from its own message
+/// queue, so a busy app never stalls SimpleWM or the keyboard hook.
+const PLACE: SET_WINDOW_POS_FLAGS = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
 
 /// Desktop and shell windows that look like app windows but must stay put.
 const SHELL_CLASSES: &[&str] = &[
@@ -147,31 +155,66 @@ impl Window {
         if hr >= 0 { Some(r) } else { self.window_rect() }
     }
 
-    /// Visible frame.
-    pub fn frame(self) -> Option<Rect> {
-        self.bounds().map(rect)
+    /// Client area in screen pixels.
+    fn client_rect(self) -> Option<RECT> {
+        let mut r: RECT = unsafe { std::mem::zeroed() };
+        let mut origin = POINT { x: 0, y: 0 };
+        let ok = unsafe { GetClientRect(self.0, &mut r) != 0 && ClientToScreen(self.0, &mut origin) != 0 };
+        ok.then(|| RECT { left: origin.x, top: origin.y, right: origin.x + r.right, bottom: origin.y + r.bottom })
     }
 
-    /// Invisible border on each side: (left, top, right, bottom).
+    /// With "Hide title bars" on: height of the title bar at the top of
+    /// `bounds`, down to the menu bar or client area. Zero when off, for
+    /// maximized windows, and for apps that draw their own title bar in the
+    /// client area (browsers, Terminal), whose tabs must stay visible.
+    fn hidden_title(self, bounds: RECT) -> i32 {
+        if !prefs::hide_title_bars() || self.is_maximized() {
+            return 0;
+        }
+        let Some(client) = self.client_rect() else { return 0 };
+        let mut menu = MENUBARINFO { cbSize: size_of::<MENUBARINFO>() as u32, ..unsafe { std::mem::zeroed() } };
+        let has_menu = unsafe { !GetMenu(self.0).is_null() && GetMenuBarInfo(self.0, OBJID_MENU, 0, &mut menu) != 0 };
+        let below = if has_menu { menu.rcBar.top } else { client.top };
+        (below - bounds.top).clamp(0, (bounds.bottom - bounds.top) / 2)
+    }
+
+    /// Visible frame, without a hidden title bar.
+    pub fn frame(self) -> Option<Rect> {
+        self.bounds().map(|b| rect(RECT { top: b.top + self.hidden_title(b), ..b }))
+    }
+
+    /// What lies outside `frame` on each side: invisible borders, plus a
+    /// hidden title bar on top. (left, top, right, bottom).
     fn insets(self) -> (i32, i32, i32, i32) {
         match (self.window_rect(), self.bounds()) {
-            (Some(w), Some(b)) => (b.left - w.left, b.top - w.top, w.right - b.right, w.bottom - b.bottom),
+            (Some(w), Some(b)) => {
+                (b.left - w.left, b.top - w.top + self.hidden_title(b), w.right - b.right, w.bottom - b.bottom)
+            }
             _ => (0, 0, 0, 0),
         }
     }
 
-    /// Moves (and with `size`, resizes) the visible frame to `r`, whole
-    /// pixels. Asynchronous: the owning app applies it from its own message
-    /// queue, so a busy app never stalls SimpleWM or the keyboard hook.
+    /// Moves (and with `size`, resizes) the frame to `r`, whole pixels.
     pub fn set_frame(self, r: Rect, size: bool) {
         let (l, t, rr, b) = self.insets();
         let (x, y) = (r.x.round() as i32, r.y.round() as i32);
         let (w, h) = (r.w.round() as i32 + l + rr, r.h.round() as i32 + t + b);
-        let mut flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
-        if !size {
-            flags |= SWP_NOSIZE;
-        }
+        let flags = if size { PLACE } else { PLACE | SWP_NOSIZE };
         unsafe { SetWindowPos(self.0, ptr::null_mut(), x - l, y - t, w, h, flags) };
+    }
+
+    /// Moves the window so its client area is centred on `screen` (top
+    /// aligned if taller), with the title bar and borders outside it: how
+    /// "borderless windowed" games fill a display.
+    pub fn cover(self, screen: Rect) {
+        let (Some(win), Some(client)) = (self.window_rect(), self.client_rect()) else { return };
+        let (cw, ch) = (client.right - client.left, client.bottom - client.top);
+        let x = screen.x.round() as i32 + (screen.w.round() as i32 - cw) / 2;
+        let y = screen.y.round() as i32 + ((screen.h.round() as i32 - ch) / 2).max(0);
+        let (dx, dy) = (x - client.left, y - client.top);
+        if dx != 0 || dy != 0 {
+            unsafe { SetWindowPos(self.0, ptr::null_mut(), win.left + dx, win.top + dy, 0, 0, PLACE | SWP_NOSIZE) };
+        }
     }
 
     pub fn move_to(self, (x, y): (f64, f64)) {

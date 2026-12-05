@@ -4,7 +4,8 @@
 //! frame is checked a moment later: apps may refuse a size (minimum width,
 //! fixed size) or rescale the window after it lands on a monitor with a
 //! different DPI. A refused size is then centred in the slot with
-//! `layout::place`, as on macOS.
+//! `layout::place`, as on macOS. With "Hide title bars" on, a fixed-size
+//! window too tall for the slot (a windowed game) covers its display instead.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -15,6 +16,22 @@ use super::window::Window;
 use super::{screens, ticker, timer};
 use crate::layout::{self, Rect, Slot};
 use crate::{motion, prefs};
+
+/// Places a window that keeps its own size: centred in the slot, or, with
+/// title bars hidden and too tall for the slot, covering the whole display.
+fn place_fixed(win: Window, area: Rect, slot: Slot, cur: Rect, gap: f64) {
+    if prefs::hide_title_bars()
+        && cur.h > area.inset(gap).h
+        && let Some(screen) = screens::frame_of(area)
+    {
+        win.cover(screen);
+        return;
+    }
+    let origin = layout::place(area, slot, (cur.w, cur.h), gap);
+    if moved(cur, origin) {
+        win.move_to(origin);
+    }
+}
 
 /// Wait before checking the size an app actually took.
 const SETTLE_CHECK: f64 = 0.05;
@@ -128,10 +145,7 @@ fn resized(a: Rect, (w, h): (f64, f64)) -> bool {
 fn settle(win: Window, area: Rect, slot: Slot, gap: f64, retries: u8) {
     let Some(cur) = win.frame() else { return };
     if !win.can_resize() {
-        let origin = layout::place(area, slot, (cur.w, cur.h), gap);
-        if moved(cur, origin) {
-            win.move_to(origin);
-        }
+        place_fixed(win, area, slot, cur, gap);
         return;
     }
     let target = layout::slot_rect(area, slot, gap);
@@ -152,10 +166,7 @@ fn settle(win: Window, area: Rect, slot: Slot, gap: f64, retries: u8) {
             settle(win, area, slot, gap, retries - 1);
         } else {
             // The app keeps its own size: centre it in the slot.
-            let origin = layout::place(area, slot, (now.w, now.h), gap);
-            if moved(now, origin) {
-                win.move_to(origin);
-            }
+            place_fixed(win, area, slot, now, gap);
         }
     });
 }

@@ -111,6 +111,9 @@ const _: () = assert!(Glide::ALL.len() == GLIDE_LABELS.len() && PreviewStyle::AL
 const GLIDE_TEXT: &str = "How long a window takes to slide into a slot. Snappy is the default.";
 const PREVIEW_TEXT: &str = "What shows under the window while you drag it. Glass is the default.";
 const HIGHLIGHT_TEXT: &str = "Briefly outline the window that a Focus shortcut switches to.";
+const HIDE_TITLES_TEXT: &str = "Snapped windows keep their title bar just above the screen, so the content fills the \
+                                slot. A fixed-size window too tall for the screen, like a windowed game, covers the \
+                                whole display.";
 const HINT: &str = "Click a shortcut, then press the new keys. Use Win, Ctrl or Alt, or an F-key. Esc cancels.";
 const NEEDS_MODIFIER: &str = "Use Win, Ctrl or Alt, or an F-key.";
 
@@ -171,6 +174,7 @@ enum Target {
     Gap,
     Login,
     Highlight,
+    HideTitles,
     Quit,
     /// Index in `Command::ALL`.
     Record(usize),
@@ -223,6 +227,7 @@ struct Status {
     reduce_motion: bool,
     login: bool,
     highlight: bool,
+    hide_titles: bool,
     gap: f64,
     glide: Glide,
     style: PreviewStyle,
@@ -233,6 +238,7 @@ const START: Status = Status {
     reduce_motion: false,
     login: false,
     highlight: true,
+    hide_titles: false,
     gap: layout::DEFAULT_GAP,
     glide: Glide::Snappy,
     style: PreviewStyle::Glass,
@@ -1091,6 +1097,7 @@ fn activate(t: Target) {
         Target::OpenSnap => util::open_url(snap::SETTINGS_URL),
         Target::Login => toggle_login(),
         Target::Highlight => toggle_highlight(),
+        Target::HideTitles => toggle_hide_titles(),
         Target::Quit => quit(),
         Target::Record(i) => record(Command::ALL[i]),
         Target::Reset(i) => {
@@ -1202,6 +1209,15 @@ fn toggle_highlight() {
     }
 }
 
+fn toggle_hide_titles() {
+    wm::set_hide_title_bars(!STATUS.get().hide_titles);
+    refresh();
+    if !STATUS.get().reduce_motion {
+        TOGGLE.set(Some((Target::HideTitles, ticker::now())));
+        ticker::start();
+    }
+}
+
 /// Re-reads what the window shows; repaints if any of it changed.
 fn refresh() {
     if WINDOW.get().is_null() {
@@ -1212,6 +1228,7 @@ fn refresh() {
         reduce_motion: animate::reduce_motion(),
         login: store::launch_at_login(),
         highlight: prefs::highlight_focus(),
+        hide_titles: prefs::hide_title_bars(),
         gap: prefs::gap(),
         glide: prefs::glide(),
         style: prefs::preview_style(),
@@ -1688,6 +1705,9 @@ fn general(p: &mut Painter, x: f64, y: f64, w: f64) -> f64 {
         p.d(32.0),
     );
     slider(p, r, st.gap);
+    let tw = toggle_w(p);
+    let (r, bottom) = card(p, x, bottom + p.d(4.0), w, "Hide title bars", HIDE_TITLES_TEXT, tw, p.d(32.0));
+    toggle(p, r, st.hide_titles, Target::HideTitles);
 
     y = section(p, x, bottom, "Startup");
     let tw = toggle_w(p);
